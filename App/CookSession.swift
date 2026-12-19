@@ -1,0 +1,197 @@
+import Foundation
+import Combine
+import CombustionBLE
+import CollagenKinetics
+
+struct HistoryPoint: Identifiable, Equatable {
+    var id: TimeInterval { time }
+    let time: TimeInterval        // seconds since probe session start
+    let conversion: Double        // limiting sensor, 0…1
+    let limitingTemperature: Double
+    var hours: Double { time / 3600 }
+}
+
+/// Feeds one probe's temperature log into the collagen model.
+///
+/// Reads the SDK's per-session log rather than live readings: every point has a
+/// sequence number, and time = sequence × sample period, so the integral is
+/// exact in time and fills itself back in after the phone loses the probe.
+@MainActor
+final class CookSession: ObservableObject {
+    let probe: Probe
+    let liveActivity: LiveActivityController
+
+    @Published private(set) var summary: CollagenSummary?
+    @Published private(set) var sensorConversions: [Double] = Array(repeating: 0, count: 8)
+    @Published private(set) var inMeatSensors: Set<Int> = []
+    @Published private(set) var temperatures: [Double] = []
+    @Published private(set) var history: [HistoryPoint] = []
+    @Published private(set) var bridgedGapMinutes: Double = 0
+
+    var target: Double {
+        didSet { publish() }
+    }
+
+    private(set) var parameters: KineticParameters
+    private var integrator: CollagenIntegrator
+    private var samples: [ProbeSample] = []
+    private var sessionID: UInt32?
+    private var processedCount = 0
+    private var processedLastSequence: UInt32?
+    private var notifiedDone = false
+    private var notifiedSoon = false
+    private var subscriptions = Set<AnyCancellable>()
+
+    private static let historySpacing: TimeInterval = 60
+    private static let soonThreshold: TimeInterval = 30 * 60
+
+    init(probe: Probe, parameters: KineticParameters, target: Double) {
+        self.probe = probe
+        self.parameters = parameters
+        self.target = target
+        self.integrator = CollagenIntegrator(parameters: parameters)
+        self.liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: probe.name)
+
+        // connect() keeps reconnecting and downloads the probe's stored log.
+        probe.connect()
+
+        // Status notifications arrive with each sample, also in the background.
+        probe.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .throttle(for: .seconds(2), scheduler: DispatchQueue.main, latest: true)
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &subscriptions)
+
+        // Backstop: the SDK batches log back-fill on its own timer.
+        Timer.publish(every: 5, on: .main, in: .common)
+            .autoconnect()
+            .sink { [weak self] _ in self?.refresh() }
+            .store(in: &subscriptions)
+
+        refresh()
+    }
+
+    func update(parameters: KineticParameters) {
+        self.parameters = parameters
+        rebuild()
+        notifiedDone = summary?.reachedTarget ?? false
+        notifiedSoon = notifiedDone
+    }
+
+    // MARK: - Ingest
+
+    func refresh() {
+        guard let log = probe.temperatureLogs.last else { return }
+        let period = Double(log.sessionInformation.samplePeriod) / 1000
+
+        if log.id != sessionID {
+            sessionID = log.id
+            notifiedDone = false
+            notifiedSoon = false
+            samples = log.dataPoints.map { Self.sample(from: $0, period: period) }
+            processedCount = samples.count
+            processedLastSequence = log.dataPoints.last?.sequenceNum
+            rebuild()
+            return
+        }
+
+        let points = log.dataPoints
+        guard points.count != processedCount || points.last?.sequenceNum != processedLastSequence else { return }
+
+        // Points are kept sorted by sequence number. If the point at our old end
+        // is unchanged, nothing was inserted before it and we can just append.
+        let appendOnly = processedCount > 0
+            && points.count > processedCount
+            && points[processedCount - 1].sequenceNum == processedLastSequence
+
+        let newSamples = points[(appendOnly ? processedCount : 0)...].map { Self.sample(from: $0, period: period) }
+        processedCount = points.count
+        processedLastSequence = points.last?.sequenceNum
+
+        if appendOnly {
+            samples.append(contentsOf: newSamples)
+            for s in newSamples { ingest(s) }
+            publish()
+        } else {
+            samples = newSamples
+            rebuild()
+        }
+    }
+
+    private func rebuild() {
+        integrator = CollagenIntegrator(parameters: parameters)
+        history = []
+        for s in samples { ingest(s) }
+        publish()
+    }
+
+    private func ingest(_ s: ProbeSample) {
+        integrator.add(s)
+        if let last = history.last, s.time - last.time < Self.historySpacing { return }
+        if let snap = integrator.summary(target: target) {
+            history.append(HistoryPoint(time: s.time, conversion: snap.conversion, limitingTemperature: snap.limitingTemperature))
+        }
+    }
+
+    private static func sample(from point: LoggedProbeDataPoint, period: TimeInterval) -> ProbeSample {
+        // The virtual surface sensor is the outermost sensor still in the meat
+        // (T4…T7); everything from the tip up to it counts as in the meat.
+        let surfaceIndex = Int(point.virtualSurface.rawValue) + 3
+        return ProbeSample(time: Double(point.sequenceNum) * period,
+                           temperatures: point.temperatures.values,
+                           inMeatSensors: Array(0...surfaceIndex))
+    }
+
+    // MARK: - Output
+
+    private func publish() {
+        summary = integrator.summary(target: target)
+        sensorConversions = (0..<integrator.equivalentSeconds.count).map { integrator.conversion(sensor: $0) }
+        inMeatSensors = Set(integrator.lastSample?.inMeatSensors ?? [])
+        temperatures = integrator.lastSample?.temperatures ?? []
+        bridgedGapMinutes = integrator.bridgedGapSeconds / 60
+        notifyIfNeeded()
+        liveActivity.update(with: summary, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)
+    }
+
+    // MARK: - Live Activity
+
+    var liveActivityEnabled: Bool { liveActivity.isEnabled }
+
+    func setLiveActivity(enabled: Bool) {
+        objectWillChange.send()
+        liveActivity.setEnabled(enabled)
+        if enabled { publish() }
+    }
+
+    func resumeLiveActivity() {
+        liveActivity.resume()
+    }
+
+    private func notifyIfNeeded() {
+        guard let s = summary else { return }
+        let name = "Probe \(probe.name)"
+        if s.reachedTarget, !notifiedDone {
+            notifiedDone = true
+            notifiedSoon = true
+            Notifier.post(id: "done-\(probe.uniqueIdentifier)",
+                          title: "Collagen target reached",
+                          body: "\(name): \(Int((s.conversion * 100).rounded())) % converted at the coldest sensor.")
+        } else if !notifiedSoon, let eta = s.secondsToTarget, eta < Self.soonThreshold {
+            notifiedSoon = true
+            Notifier.post(id: "soon-\(probe.uniqueIdentifier)",
+                          title: "About 30 minutes to go",
+                          body: "\(name) is close to the collagen target.")
+        }
+    }
+
+    /// Saved copy of this cook, thinned to one sample a minute.
+    func makeRecord(name: String, doneness: Doneness?, notes: String) -> CookRecord {
+        var kept: [ProbeSample] = []
+        for s in samples where kept.last.map({ s.time - $0.time >= Self.historySpacing }) ?? true {
+            kept.append(s)
+        }
+        if let last = samples.last, kept.last != last { kept.append(last) }
+        return CookRecord(date: Date(), name: name, samples: kept, doneness: doneness, notes: notes)
+    }
+}

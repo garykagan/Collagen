@@ -1,0 +1,64 @@
+import Foundation
+
+/// How the finished brisket actually ate.
+public enum Doneness: String, Codable, CaseIterable, Sendable {
+    case tough, perfect, overdone
+}
+
+/// A saved cook. Samples are kept so the cook can be re-scored under new parameters.
+public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var date: Date
+    public var name: String
+    public var samples: [ProbeSample]
+    public var doneness: Doneness?
+    public var notes: String
+
+    public init(id: UUID = UUID(), date: Date, name: String, samples: [ProbeSample], doneness: Doneness? = nil, notes: String = "") {
+        self.id = id
+        self.date = date
+        self.name = name
+        self.samples = samples
+        self.doneness = doneness
+        self.notes = notes
+    }
+
+    /// Final collagen dose at the limiting sensor, hours at the reference temperature.
+    public func equivalentHours(parameters: KineticParameters) -> Double? {
+        var integrator = CollagenIntegrator(parameters: parameters)
+        integrator.add(contentsOf: samples)
+        return integrator.summary(target: 1)?.equivalentHoursAtReference
+    }
+
+    public func conversion(parameters: KineticParameters) -> Double? {
+        equivalentHours(parameters: parameters).map { parameters.conversion(equivalentSeconds: $0 * 3600) }
+    }
+}
+
+public enum Calibration {
+    /// Suggests a target conversion from rated cooks, under the given parameters.
+    ///
+    /// - Cooks rated perfect: the median of their final conversions.
+    /// - Otherwise, when there are both tough and overdone cooks: halfway between
+    ///   the most-converted tough cook and the least-converted overdone cook.
+    ///
+    /// Only the target needs calibrating for a given Ea: with first-order kinetics,
+    /// the reference rate and the target trade off exactly, so the dose in
+    /// equivalent hours is the real quantity being calibrated.
+    public static func suggestedTarget(records: [CookRecord], parameters: KineticParameters) -> Double? {
+        func doses(_ d: Doneness) -> [Double] {
+            records.filter { $0.doneness == d }.compactMap { $0.equivalentHours(parameters: parameters) }.sorted()
+        }
+        let perfect = doses(.perfect)
+        let hours: Double
+        if !perfect.isEmpty {
+            let mid = perfect.count / 2
+            hours = perfect.count % 2 == 1 ? perfect[mid] : 0.5 * (perfect[mid - 1] + perfect[mid])
+        } else if let tough = doses(.tough).last, let over = doses(.overdone).first {
+            hours = 0.5 * (tough + over)
+        } else {
+            return nil
+        }
+        return parameters.conversion(equivalentSeconds: hours * 3600)
+    }
+}

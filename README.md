@@ -1,0 +1,94 @@
+# Collagen — brisket collagen tracker for the Combustion thermometer
+
+Reads every sensor of a Combustion Predictive Thermometer and integrates
+first-order Arrhenius kinetics at each one. The coldest in-meat sensor decides
+when the brisket is done.
+
+## Build
+
+To run it in the Simulator, open `BrisketCollagen.xcodeproj` and run.
+
+To run it on an iPhone, first create `Config/Local.xcconfig` with your own
+signing details. Git ignores this file.
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+BUNDLE_ID_PREFIX = com.yourname
+```
+
+Don't pick a team in Xcode's Signing & Capabilities tab, because that writes it
+into the project file. Xcode also has to be recent enough for the phone's iOS
+version: Xcode 26.0 can't run on an iPhone with iOS 27.3.
+
+Bluetooth doesn't work in the Simulator, but Debug builds have an **Add
+simulated probe** button (random temperatures) for checking the UI.
+
+The model has its own tests that run without the app:
+
+```sh
+cd Packages/CollagenKinetics && swift test
+```
+
+## How it works
+
+- **Data:** the app reads the SDK's per-session temperature log, not live
+  readings. Each point has a sequence number, so time = sequence × sample
+  period. When the phone gets back in range, `connect()` downloads the missed
+  points and the integral is rebuilt with no gaps.
+- **Which sensors count:** T1 (the tip) through the virtual surface sensor,
+  which Combustion picks as the outermost sensor still in the meat.
+- **Model:** k(T) = k₉₀ · exp[−(Ea/R)(1/T − 1/T₉₀)]. Each step uses the rate
+  averaged across the step, and conversion is 1 − exp(−∫k dt).
+- **Collagen dose:** ∫k dt / k₉₀, shown as "hours at 90 °C". It depends only on
+  Ea, so it's the number to compare between cooks.
+- **Done in:** a forecast. Each in-meat sensor follows its own trend over the
+  last 20 minutes and levels off at the cooker temperature (the handle sensor),
+  or at 100 °C if that's lower, since wet meat can't get much hotter than
+  boiling. The same kinetics then run along those curves until the slowest
+  sensor reaches the target. With under 5 minutes of data it holds the current
+  temperatures instead. In simulated cooks (heat conduction, a stall, pit
+  cycling, sensor noise) with 1–3 hours left, it was typically off by 1–5 minutes,
+  against 30–55 for holding temperatures. Those cooks are idealized, so
+  expect worse from real ones. It can't foresee a change of cooker, wrapping,
+  or the end of a stall.
+- **Alerts:** a local notification at about 30 minutes out, and another at the
+  target. Background Bluetooth is on, so these work with the phone locked
+  while it's in range of the probe.
+- **Live Activity:** the `CollagenWidgets` extension shows percent converted,
+  progress to target, the coldest temperature and a self-running countdown on
+  the Lock Screen and in the Dynamic Island. It starts when you open a cook and
+  updates whenever the percent ticks over, the finish time moves by more than 2 min
+  (or 5 % of the time left, if that's more), or
+  every 5 min. If no data arrives for 10 min it shows "Out of range". Reaching
+  the target lights up the Dynamic Island with an alert. Turn it off per cook
+  with the toggle on the cook screen. Saving the cook ends it.
+- **The 8-hour limit:** iOS ends any Live Activity after 8 hours, and only a
+  foreground app can start a new one. When that happens mid-cook, the app
+  posts a notification. Tap it to open the app, which starts a fresh Live
+  Activity. Swiping the Live Activity away turns it off for that cook.
+
+## The parameters are starting guesses
+
+| Parameter | Default | Where it comes from |
+|---|---|---|
+| k at 90 °C | 0.169 /h | A first-order fit to one endpoint: ~80 % of collagen dissolved after 9.5 h at 90 °C in beef semitendinosus (Fareh, *The Characterisation of Key Processes in Sous Vide Meat Cooking*, Massey University, 2018). Brisket collagen is more cross-linked. |
+| Ea | 75 kJ/mol | The rule of thumb that the rate doubles every ~10 °C. Published values for collagen *denaturation* run to hundreds of kJ/mol, but denaturation is the fast shrinkage step, not the slow dissolving that makes brisket tender. |
+| Target | 50 % | What a typical smoke reaches under the defaults: in at ~5 °C, a stall at 65–72 °C, pulled at ~94 °C, then rested. |
+
+**Calibrating:** for a fixed Ea, k₉₀ and the target trade off exactly. Only
+their combination, the collagen dose, matters, so calibrating the target is
+enough. End each cook, rate it tough / perfect / overdone, and the Cooks
+screen suggests a target. That's the median dose of your perfect cooks, or
+halfway between your toughest and most overdone if you have no perfect ones
+yet. Ea only shows up when you compare cooks at different pit temperatures.
+Saved cooks keep their per-minute samples and a CSV export, so you can fit Ea
+offline later.
+
+**Known limits:**
+
+- A single first-order step overstates progress below about 60 °C, where
+  collagen hasn't shrunk yet. That matters for long sous-vide cooks, not for
+  smoking.
+- The probe measures one line through the meat. The point and the flat can
+  differ.
+- At most 3 devices can connect to the probe at once.

@@ -1,0 +1,17 @@
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Swift packages
+.build/
+.swiftpm/
+
+# Claude Code, per-machine settings
+.claude/settings.local.json
+
+# Your own signing details
+Config/Local.xcconfig

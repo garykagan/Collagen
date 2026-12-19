@@ -1,0 +1,544 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		15B408550B3D491DE85300BF /* CollagenWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1DD4C3AAF018A6866A60E298 /* CollagenWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8BA0DF78746B48925963BDA0 /* CollagenKinetics in Frameworks */ = {isa = PBXBuildFile; productRef = 30AD7D033C6E24D338E40065 /* CollagenKinetics */; };
+		C02C887E26E0B5B4492778AA /* CombustionBLE in Frameworks */ = {isa = PBXBuildFile; productRef = F385E9F6E33822CCE9D7FA3E /* CombustionBLE */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D2CEFFE708BEC88E6D8E6323 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5F60373DC9DA271A12728C7A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 61C40BC60A71C944706C8678;
+			remoteInfo = CollagenWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		830BE237A829E1E40EB7882D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				15B408550B3D491DE85300BF /* CollagenWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C0F1650000000000000000A1 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		1DD4C3AAF018A6866A60E298 /* CollagenWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = CollagenWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		6628AAD6C0D61B3C15477F9D /* CollagenKinetics */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CollagenKinetics; path = Packages/CollagenKinetics; sourceTree = SOURCE_ROOT; };
+		E39AEEA1B2ED3BAEED04EDE5 /* BrisketCollagen.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BrisketCollagen.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		56BE9A3D2004FB913BC0136E /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 3E79EDC45879934CA0348216 /* BrisketCollagen */;
+		};
+		E71A09E86FB92A789FDB643E /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 61C40BC60A71C944706C8678 /* CollagenWidgets */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		127752AE7915D57835EC0EEB /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E71A09E86FB92A789FDB643E /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		267BFF686CF0E3DB694EF11E /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				56BE9A3D2004FB913BC0136E /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		EEF0E3DEE95276DA6EA8E534 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		AEA27EEE3E34DDAD6D5F3FD5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C02C887E26E0B5B4492778AA /* CombustionBLE in Frameworks */,
+				8BA0DF78746B48925963BDA0 /* CollagenKinetics in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		C0F1650000000000000000A2 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				C0F1650000000000000000A1 /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		5226B70EE4DE7122242CCA35 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				6628AAD6C0D61B3C15477F9D /* CollagenKinetics */,
+			);
+			path = Packages;
+			sourceTree = "<group>";
+		};
+		AAB82428A71791D7F8615EB9 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E39AEEA1B2ED3BAEED04EDE5 /* BrisketCollagen.app */,
+				1DD4C3AAF018A6866A60E298 /* CollagenWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BE4538B04E401F7B9BEDC08F = {
+			isa = PBXGroup;
+			children = (
+				267BFF686CF0E3DB694EF11E /* App */,
+				C0F1650000000000000000A2 /* Config */,
+				5226B70EE4DE7122242CCA35 /* Packages */,
+				EEF0E3DEE95276DA6EA8E534 /* Shared */,
+				127752AE7915D57835EC0EEB /* Widgets */,
+				AAB82428A71791D7F8615EB9 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3E79EDC45879934CA0348216 /* BrisketCollagen */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BD764D91F2F68A2C8ADC8301 /* Build configuration list for PBXNativeTarget "BrisketCollagen" */;
+			buildPhases = (
+				1D34A774F09DCA02FB338F0F /* Sources */,
+				E5D2BCBB39EE28DA0ADDED0B /* Resources */,
+				AEA27EEE3E34DDAD6D5F3FD5 /* Frameworks */,
+				830BE237A829E1E40EB7882D /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				24416336190EACF71C6877BB /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				267BFF686CF0E3DB694EF11E /* App */,
+				EEF0E3DEE95276DA6EA8E534 /* Shared */,
+			);
+			name = BrisketCollagen;
+			packageProductDependencies = (
+				F385E9F6E33822CCE9D7FA3E /* CombustionBLE */,
+				30AD7D033C6E24D338E40065 /* CollagenKinetics */,
+			);
+			productName = BrisketCollagen;
+			productReference = E39AEEA1B2ED3BAEED04EDE5 /* BrisketCollagen.app */;
+			productType = "com.apple.product-type.application";
+		};
+		61C40BC60A71C944706C8678 /* CollagenWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D8FC2E2A9C6840EB4E8EA19F /* Build configuration list for PBXNativeTarget "CollagenWidgets" */;
+			buildPhases = (
+				A4E73AFCC00950310BAF089E /* Sources */,
+				C25F6C893F3CD6665B2952D9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				EEF0E3DEE95276DA6EA8E534 /* Shared */,
+				127752AE7915D57835EC0EEB /* Widgets */,
+			);
+			name = CollagenWidgets;
+			packageProductDependencies = (
+			);
+			productName = CollagenWidgets;
+			productReference = 1DD4C3AAF018A6866A60E298 /* CollagenWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5F60373DC9DA271A12728C7A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					3E79EDC45879934CA0348216 = {
+						ProvisioningStyle = Automatic;
+					};
+					61C40BC60A71C944706C8678 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = C90AE0105E93174370F94799 /* Build configuration list for PBXProject "BrisketCollagen" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = BE4538B04E401F7B9BEDC08F;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				D0F1A7C45B2E4E8F9A3C6D17 /* XCRemoteSwiftPackageReference "IOS-DFU-Library" */,
+				5854F200586D2A247FEF6B63 /* XCRemoteSwiftPackageReference "combustion-ios-ble" */,
+				693CD1461B38C500937CCB0F /* XCLocalSwiftPackageReference "Packages/CollagenKinetics" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AAB82428A71791D7F8615EB9 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3E79EDC45879934CA0348216 /* BrisketCollagen */,
+				61C40BC60A71C944706C8678 /* CollagenWidgets */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		C25F6C893F3CD6665B2952D9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E5D2BCBB39EE28DA0ADDED0B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1D34A774F09DCA02FB338F0F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A4E73AFCC00950310BAF089E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		24416336190EACF71C6877BB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 61C40BC60A71C944706C8678 /* CollagenWidgets */;
+			targetProxy = D2CEFFE708BEC88E6D8E6323 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		2D2B2F9F648DBD449763C05F /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0F1650000000000000000A1 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		2EF0F859493811F80B50776C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).brisketcollagen";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		30AC163570134A3AB40285E4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).brisketcollagen";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		37D930822CAE59525D791AD4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).brisketcollagen.widgets";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B9D946DA31C9083A416E9505 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = C0F1650000000000000000A1 /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FC50D0DB4934E41CC5BA4203 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).brisketcollagen.widgets";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		BD764D91F2F68A2C8ADC8301 /* Build configuration list for PBXNativeTarget "BrisketCollagen" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				30AC163570134A3AB40285E4 /* Debug */,
+				2EF0F859493811F80B50776C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C90AE0105E93174370F94799 /* Build configuration list for PBXProject "BrisketCollagen" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B9D946DA31C9083A416E9505 /* Debug */,
+				2D2B2F9F648DBD449763C05F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D8FC2E2A9C6840EB4E8EA19F /* Build configuration list for PBXNativeTarget "CollagenWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				37D930822CAE59525D791AD4 /* Debug */,
+				FC50D0DB4934E41CC5BA4203 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		693CD1461B38C500937CCB0F /* XCLocalSwiftPackageReference "Packages/CollagenKinetics" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CollagenKinetics;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		5854F200586D2A247FEF6B63 /* XCRemoteSwiftPackageReference "combustion-ios-ble" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/combustion-inc/combustion-ios-ble";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+		D0F1A7C45B2E4E8F9A3C6D17 /* XCRemoteSwiftPackageReference "IOS-DFU-Library" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/NordicSemiconductor/IOS-DFU-Library";
+			requirement = {
+				kind = revision;
+				revision = 3b83617505b7e712860c2f237f8651ea1940549c;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		30AD7D033C6E24D338E40065 /* CollagenKinetics */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CollagenKinetics;
+		};
+		F385E9F6E33822CCE9D7FA3E /* CombustionBLE */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5854F200586D2A247FEF6B63 /* XCRemoteSwiftPackageReference "combustion-ios-ble" */;
+			productName = CombustionBLE;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 5F60373DC9DA271A12728C7A /* Project object */;
+}

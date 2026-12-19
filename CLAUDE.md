@@ -1,0 +1,99 @@
+# Project context for Claude Code
+
+Both targets build with Xcode 27.3, and the app installs and launches on an
+iPhone with iOS 27.3 (checked 2026-12-19). `swift test` passes in
+`Packages/CollagenKinetics`. It hasn't been used with a real probe yet.
+
+If a command-line device build fails with a missing `.mobileprovision` file
+right after Apple issues a new profile, run the same build again.
+
+`BrisketCollagen.xcodeproj` is the source of truth for targets, settings and
+packages. It's a plain Xcode project on purpose, so don't bring in XcodeGen or
+another project generator. `App`, `Shared` and `Widgets` are synced folders:
+files added there join their targets without editing the project file.
+
+This repository is public. Keep names, emails, team IDs, device names and IDs,
+and home-folder paths out of files and commits. Signing details belong in
+`Config/Local.xcconfig`, which git ignores; `Config/Signing.xcconfig` has the
+placeholders and includes it.
+
+## What it is
+
+An iPhone app that reads a Combustion Predictive Thermometer over BLE and
+integrates first-order Arrhenius kinetics at each in-meat sensor to estimate
+brisket collagen conversion. The coldest in-meat sensor decides when it's done.
+
+## Decisions already made
+
+- **Thermometer only.** The app doesn't use other Combustion devices, such as
+  the Giant Grill Gauge or the Engine. The conversion integral only needs meat
+  temperatures, and the probe's handle sensor covers ambient.
+- **Cooking method it's built around:** Chris Young's brisket. Steam it for a few
+  hours, then smoke it until the collagen is converted. Total cook is under 8 hours, so the
+  Live Activity's 8-hour iOS limit shouldn't trigger. The restart-notification
+  path is only a fallback.
+- **Probe stays out of its charger** between steaming and smoking. Docking it
+  starts a new probe session, and `CookSession` resets on a new session.
+  A possible follow-up is joining consecutive sessions into one cook.
+- Conversion approaches 100 % without reaching it, so "done" is a calibrated
+  target, not 100 %.
+
+## Layout
+
+- `BrisketCollagen.xcodeproj` targets: `BrisketCollagen` (app) and
+  `CollagenWidgets` (WidgetKit extension for the Live Activity). Swift 5
+  language mode, iOS 17. Each target's `Info.plist` is in its folder.
+- `Packages/CollagenKinetics`: pure Swift with no SDK dependency, and tested.
+  - `KineticParameters`: k(T) = k₉₀·exp[−(Ea/R)(1/T − 1/T₉₀)].
+  - `CollagenIntegrator`: trapezoid-averaged rate, accumulated as equivalent
+    seconds at 90 °C per sensor. Conversion = 1 − exp(−k₉₀·eq). ETA comes
+    from `TemperatureTrend`.
+  - `TemperatureTrend`: per-sensor forecast from a line fit over the last 20 min,
+    relaxing exponentially to min(median handle temperature, 100 °C). Only the
+    slope is fitted, because fitting the ceiling too is unstable. `ForecastTests`
+    backtests it against simulated cooks; it hasn't been checked on a real one.
+  - `Calibration`: suggests a target from rated cooks (tough / perfect / overdone).
+- `App/`
+  - `CookSession`: reads `probe.temperatureLogs.last` and appends new points
+    incrementally. If older points were inserted, it rebuilds. Time = sequence
+    number × sample period.
+  - `LiveActivityController`: starts, updates, throttles and ends the activity,
+    and handles the 8-hour end.
+  - `AppModel`, `CookStore`: settings and saved cooks as JSON in Documents/Cooks.
+  - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`.
+- `Shared/`: `CookActivityAttributes` and `Units`, compiled into both targets.
+
+## Package pin
+
+`IOS-DFU-Library` (a dependency of the Combustion SDK) is pinned to a commit on
+its main branch, because 4.17.0 causes watchOS deprecation warnings in Xcode 27.
+The library code is the same as 4.17.0. Remove the pin once a newer release is out.
+
+## Combustion SDK notes (combustion-ios-ble 1.0.0, MIT)
+
+- The README is out of date. Use `DeviceManager.shared.devices` (published)
+  and `getProbes()`, not `probes`.
+- `probe.connect()` keeps reconnecting and downloads the stored log.
+- `LoggedProbeDataPoint`: `sequenceNum`, `temperatures.values` (8 values in °C,
+  T1 is the tip, T8 is the handle), `virtualSurface` (rawValue 0…3 → T4…T7).
+  In-meat sensors are taken as T1 through the virtual surface sensor.
+- `SessionInformation.sessionID` is internal, so the app uses
+  `ProbeTemperatureLog.id` and `temperatureLogs.last` instead.
+- `samplePeriod` is in milliseconds.
+- Debug builds can call `DeviceManager.shared.addSimulatedProbe()`. Its
+  temperatures are random.
+
+## Parameter provenance (starting guesses, not brisket data)
+
+- k₉₀ = ln(5)/9.5 ≈ 0.169 /h, a first-order fit to ~80 % of collagen
+  dissolved after 9.5 h at 90 °C in beef semitendinosus (Fareh, Massey
+  University MEng thesis, 2018).
+- Ea = 75 kJ/mol, from the rule of thumb that the rate doubles every ~10 °C.
+  Literature values for collagen *denaturation* (hundreds of kJ/mol) describe
+  the fast shrinkage step, not the slow dissolving that tenderizes brisket.
+- Target defaults to 50 %, roughly what a typical long smoke reaches under these
+  constants. It's a placeholder until cooks are rated, and an even rougher one
+  for steam-then-smoke.
+- For a fixed Ea, k₉₀ and the target trade off exactly, so only the target
+  needs calibrating. Fitting Ea needs cooks with different temperature profiles.
+  Saved cooks keep per-minute samples and export as CSV for that.

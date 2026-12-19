@@ -1,0 +1,175 @@
+import SwiftUI
+import Charts
+import CombustionBLE
+import CollagenKinetics
+
+struct CookView: View {
+    @ObservedObject var session: CookSession
+    @ObservedObject private var probe: Probe
+    @EnvironmentObject private var model: AppModel
+    @AppStorage("useFahrenheit") private var useFahrenheit = true
+    @State private var showEndCook = false
+
+    init(session: CookSession) {
+        self.session = session
+        _probe = ObservedObject(wrappedValue: session.probe)
+    }
+
+    var body: some View {
+        List {
+            headline
+            sensors
+            if session.history.count > 1 { chart }
+            probeSection
+            Section {
+                Button("End cook and rate it") { showEndCook = true }
+                    .disabled(session.summary == nil)
+            }
+        }
+        .navigationTitle("Probe \(probe.name)")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { session.resumeLiveActivity() }
+        .sheet(isPresented: $showEndCook) {
+            EndCookView(session: session, store: model.store)
+        }
+    }
+
+    private var referenceLabel: String {
+        Units.temperature(model.parameters.referenceTemperature, fahrenheit: useFahrenheit)
+    }
+
+    @ViewBuilder private var headline: some View {
+        Section {
+            if let s = session.summary {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(Units.percent(s.conversion))
+                        .font(.system(size: 64, weight: .semibold, design: .rounded).monospacedDigit())
+                    Text("collagen converted at the coldest sensor")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    ProgressView(value: min(s.conversion / max(s.target, 0.0001), 1)) {
+                        Text("Target \(Units.percent(s.target))").font(.caption)
+                    }
+                    .tint(s.reachedTarget ? .green : .orange)
+                }
+                .padding(.vertical, 4)
+
+                LabeledContent("Done in") {
+                    if s.reachedTarget {
+                        Text("Done").foregroundStyle(.green)
+                    } else if let eta = s.secondsToTarget {
+                        Text("about " + Units.estimate(eta))
+                    } else {
+                        Text("—")
+                    }
+                }
+                LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", s.equivalentHoursAtReference, referenceLabel))
+                LabeledContent("Coldest sensor",
+                               value: "T\(s.limitingSensor + 1) · \(Units.temperature(s.limitingTemperature, fahrenheit: useFahrenheit))")
+                if session.bridgedGapMinutes > 0 {
+                    LabeledContent("Gaps filled by estimate", value: String(format: "%.0f min", session.bridgedGapMinutes))
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Waiting for the probe's log…").foregroundStyle(.secondary)
+            }
+        } footer: {
+            Text("“Done in” follows each sensor’s trend over the last 20 minutes. It can’t foresee a change of cooker, so give it about 20 minutes to settle after you move the meat.")
+        }
+    }
+
+    private var sensors: some View {
+        Section("Sensors") {
+            ForEach(0..<8, id: \.self) { i in
+                let inMeat = session.inMeatSensors.contains(i)
+                HStack {
+                    Text("T\(i + 1)").font(.body.monospacedDigit()).frame(width: 32, alignment: .leading)
+                    Text(Units.temperature(i < session.temperatures.count ? session.temperatures[i] : nil, fahrenheit: useFahrenheit))
+                        .font(.body.monospacedDigit())
+                        .frame(width: 72, alignment: .trailing)
+                    Spacer()
+                    if inMeat {
+                        ProgressView(value: min(session.sensorConversions[i], 1)).frame(width: 90)
+                        Text(Units.percent(session.sensorConversions[i]))
+                            .font(.caption.monospacedDigit()).frame(width: 44, alignment: .trailing)
+                    } else {
+                        Text(i == 7 ? "handle" : "outside meat").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .opacity(inMeat ? 1 : 0.5)
+            }
+        }
+    }
+
+    private var chart: some View {
+        Section("Progress") {
+            Chart {
+                ForEach(session.history) { point in
+                    LineMark(x: .value("Hours", point.hours), y: .value("Converted %", point.conversion * 100))
+                }
+                RuleMark(y: .value("Target", session.target * 100))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    .foregroundStyle(.secondary)
+            }
+            .chartYScale(domain: 0...100)
+            .chartXAxisLabel("hours since the probe left its charger")
+            .frame(height: 200)
+        }
+    }
+
+    private var probeSection: some View {
+        Section("Thermometer") {
+            LabeledContent("Connection", value: probe.connectionState.label)
+            if let synced = probe.percentOfLogsSynced {
+                LabeledContent("Log downloaded", value: "\(synced) %")
+            }
+            Button(probe.maintainingConnection ? "Disconnect" : "Connect") {
+                probe.maintainingConnection ? probe.disconnect() : probe.connect()
+            }
+            Toggle("Live Activity", isOn: Binding(
+                get: { session.liveActivityEnabled },
+                set: { session.setLiveActivity(enabled: $0) }))
+        }
+    }
+}
+
+struct EndCookView: View {
+    let session: CookSession
+    @ObservedObject var store: CookStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = "Brisket " + Date().formatted(date: .abbreviated, time: .omitted)
+    @State private var doneness: Doneness? = nil
+    @State private var notes = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Name", text: $name)
+                Section {
+                    Picker("How did it eat?", selection: $doneness) {
+                        Text("Not rated").tag(Doneness?.none)
+                        Text("Tough").tag(Doneness?.some(.tough))
+                        Text("Perfect").tag(Doneness?.some(.perfect))
+                        Text("Overdone").tag(Doneness?.some(.overdone))
+                    }
+                } footer: {
+                    Text("Rated cooks calibrate the target. You can rate it later from the Cooks list.")
+                }
+                Section("Notes") {
+                    TextField("Weight, grade, wrap, pit temp…", text: $notes, axis: .vertical)
+                }
+            }
+            .navigationTitle("Save cook")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        store.save(session.makeRecord(name: name, doneness: doneness, notes: notes))
+                        session.setLiveActivity(enabled: false)
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
