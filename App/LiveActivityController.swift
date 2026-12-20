@@ -151,7 +151,7 @@ final class LiveActivityController {
             activity = nil
             if !endingOnPurpose, !(latest?.reached ?? false) {
                 Notifier.post(id: "la-restart-\(probeID)",
-                              title: "Live Activity timed out",
+                              title: "Live Activity stopped",
                               body: "iOS ends Live Activities after 8 hours. Open Collagen to start a new one.")
             }
         default:

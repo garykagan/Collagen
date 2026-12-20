@@ -19,7 +19,7 @@ struct ProbeListView: View {
                 if probes.isEmpty {
                     ContentUnavailableView("Looking for your thermometer",
                                            systemImage: "thermometer.medium",
-                                           description: Text("Take it out of the charger and keep the phone nearby."))
+                                           description: Text("Remove it from the charger. Keep your phone near it."))
                 }
                 ForEach(probes, id: \.uniqueIdentifier) { probe in
                     NavigationLink(value: probe.uniqueIdentifier) {

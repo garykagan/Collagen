@@ -35,6 +35,18 @@ public struct CollagenSummary: Equatable, Sendable {
     public var secondsToTarget: TimeInterval?
 }
 
+/// One point of a temperature forecast.
+public struct TemperatureForecastPoint: Equatable, Sendable {
+    /// Seconds since the start of the probe session.
+    public var time: TimeInterval
+    public var celsius: Double
+
+    public init(time: TimeInterval, celsius: Double) {
+        self.time = time
+        self.celsius = celsius
+    }
+}
+
 /// Integrates first-order Arrhenius kinetics separately at each probe sensor.
 ///
 /// Per step the rate is averaged between the two samples (trapezoid rule) and
@@ -90,9 +102,47 @@ public struct CollagenIntegrator: Sendable {
         parameters.conversion(equivalentSeconds: equivalentSeconds[sensor])
     }
 
+    /// Conversion at the in-meat sensor with the least, as in `summary`, but
+    /// without the forecast, so it's cheap to call for every sample.
+    public var limitingConversion: Double? {
+        guard let last = lastSample else { return nil }
+        return inMeat(last).map { conversion(sensor: $0) }.min()
+    }
+
+    /// The coldest in-meat temperature from the last sample to `duration` later,
+    /// with each sensor following the trend that `summary`'s forecast uses.
+    /// One point per `step`. Empty if no sensor is in the meat.
+    public func coreForecast(for duration: TimeInterval, step: TimeInterval) -> [TemperatureForecastPoint] {
+        guard let last = lastSample, duration > 0, step > 0 else { return [] }
+        let sensors = inMeat(last)
+        guard !sensors.isEmpty else { return [] }
+        let (window, ceiling) = trendWindow(last: last)
+        let trends = sensors.map { TemperatureTrend.fit(window, sensor: $0, ceiling: ceiling) }
+        var points: [TemperatureForecastPoint] = []
+        var t: TimeInterval = 0
+        while true {
+            let coldest = trends.map { $0.temperature(after: t) }.min()!
+            points.append(TemperatureForecastPoint(time: last.time + t, celsius: coldest))
+            if t >= duration { break }
+            t = min(t + step, duration)
+        }
+        return points
+    }
+
+    private func inMeat(_ sample: ProbeSample) -> [Int] {
+        sample.inMeatSensors.filter { $0 >= 0 && $0 < equivalentSeconds.count && $0 < sample.temperatures.count }
+    }
+
+    /// The samples the trends are fitted to, and the cooker ceiling they head for.
+    private func trendWindow(last: ProbeSample) -> (ArraySlice<ProbeSample>, Double?) {
+        let start = recent.firstIndex { $0.time >= last.time - TemperatureTrend.window } ?? recent.endIndex
+        let window = recent[start...].filter { $0.temperatures.count == last.temperatures.count }[...]
+        return (window, TemperatureTrend.ceiling(window))
+    }
+
     public func summary(target: Double) -> CollagenSummary? {
         guard let last = lastSample else { return nil }
-        let sensors = last.inMeatSensors.filter { $0 >= 0 && $0 < equivalentSeconds.count && $0 < last.temperatures.count }
+        let sensors = inMeat(last)
         guard let limiting = sensors.min(by: { equivalentSeconds[$0] < equivalentSeconds[$1] }) else { return nil }
 
         let x = conversion(sensor: limiting)
@@ -108,9 +158,7 @@ public struct CollagenIntegrator: Sendable {
 
     private func forecast(sensors: [Int], last: ProbeSample, target: Double) -> TimeInterval? {
         let neededEquivalent = parameters.equivalentSeconds(forConversion: target)
-        let start = recent.firstIndex { $0.time >= last.time - TemperatureTrend.window } ?? recent.endIndex
-        let window = recent[start...].filter { $0.temperatures.count == last.temperatures.count }[...]
-        let ceiling = TemperatureTrend.ceiling(window)
+        let (window, ceiling) = trendWindow(last: last)
 
         var worst: TimeInterval = 0
         for i in sensors {

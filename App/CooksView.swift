@@ -12,7 +12,7 @@ struct CooksView: View {
                 Section {
                     NavigationLink("Cuts and targets") { CutsView(store: store) }
                 } footer: {
-                    Text("Rate cooks as tough, perfect or overdone to get a suggested target for each cut.")
+                    Text("Rate each cook as tough, perfect or overdone. The app then suggests a target for each cut.")
                 }
 
                 Section("Cooks") {
@@ -67,6 +67,7 @@ private struct CookRecordView: View {
     @State var record: CookRecord
     @ObservedObject var store: CookStore
     @EnvironmentObject private var model: AppModel
+    @AppStorage("useFahrenheit") private var useFahrenheit = true
 
     var body: some View {
         Form {
@@ -76,22 +77,32 @@ private struct CookRecordView: View {
                 }
                 ForEach(model.cuts) { Text($0.name).tag($0.id) }
             }
-            Picker("How did it eat?", selection: $record.doneness) {
+            Picker("Result", selection: $record.doneness) {
                 Text("Not rated").tag(Doneness?.none)
                 Text("Tough").tag(Doneness?.some(.tough))
                 Text("Perfect").tag(Doneness?.some(.perfect))
                 Text("Overdone").tag(Doneness?.some(.overdone))
             }
             if let h = record.equivalentHours(parameters: model.parameters) {
-                LabeledContent("Collagen dose", value: String(format: "%.1f h at 90 °C", h))
+                LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", h, Units.temperature(model.parameters.referenceTemperature, fahrenheit: useFahrenheit)))
                 LabeledContent("Converted", value: Units.percent(model.parameters.conversion(equivalentSeconds: h * 3600)))
+            }
+            if record.samples.count > 1 {
+                Section {
+                    TemperatureChart(points: GraphPoint.points(from: record.samples, parameters: model.parameters),
+                                     target: model.cut(record.cutID).target, fahrenheit: useFahrenheit)
+                } header: {
+                    Text("Temperatures and progress")
+                } footer: {
+                    Text("The green area under the core line gets darker as the collagen converts. The markers show where the cook got to half the target and to the target.")
+                }
             }
             Section("Notes") {
                 TextField("Notes", text: $record.notes, axis: .vertical)
             }
             Section {
                 ShareLink(item: record.csv, preview: SharePreview("\(record.name).csv")) {
-                    Label("Export samples as CSV", systemImage: "square.and.arrow.up")
+                    Label("Export temperatures as CSV", systemImage: "square.and.arrow.up")
                 }
             }
         }

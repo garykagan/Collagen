@@ -23,9 +23,9 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Connects to your Combustion thermometer to track collagen conversion.</string>
+	<string>Collagen uses Bluetooth to get temperatures from your Combustion thermometer.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Connects to your Combustion thermometer to track collagen conversion.</string>
+	<string>Collagen uses Bluetooth to get temperatures from your Combustion thermometer.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

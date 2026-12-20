@@ -58,7 +58,7 @@ final class AppModel: ObservableObject {
     // MARK: - Cuts
 
     /// Falls back to brisket for a cut that was deleted or never chosen.
-    private func cut(_ id: String?) -> CutProfile {
+    func cut(_ id: String?) -> CutProfile {
         cuts.first { $0.id == id } ?? cuts.first { $0.id == CutProfile.brisket.id } ?? .brisket
     }
 

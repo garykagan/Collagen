@@ -18,7 +18,7 @@ struct CutsView: View {
                     }
                 }
             } footer: {
-                Text("The percentage is how much collagen has to convert before that cut counts as done. The built-in ones are starting guesses until you rate some cooks.")
+                Text("Each percentage is the quantity of collagen that must change before the cut is done. The default targets are estimates. Rate your cooks to get better targets.")
             }
             Button("New cut…") { showNewCut = true }
         }
@@ -57,7 +57,7 @@ private struct CutView: View {
                     TextField("Name", text: $name)
                 } footer: {
                     if !model.isAvailable(name: name, for: cut.id) {
-                        Text("Pick a name no other cut uses. Until then it stays “\(current.name)”.")
+                        Text("Use a name that no other cut has. Until you do, the name stays “\(current.name)”.")
                     }
                 }
             }
@@ -68,7 +68,7 @@ private struct CutView: View {
                     Button("Reset to \(Units.percent(original.target))") { model.setTarget(original.target, for: cut.id) }
                 }
             } footer: {
-                Text("“Done” here means tender, not safe to eat. Check safe temperatures separately, especially for poultry.")
+                Text("“Done” means tender. It does not mean safe to eat. Always check the safe temperature separately, especially for poultry.")
             }
 
             Section {
@@ -77,13 +77,13 @@ private struct CutView: View {
                     Button("Use suggested target") { model.setTarget(t, for: cut.id) }
                         .disabled(abs(t - current.target) < 0.005)
                 } else {
-                    Text("Rate cooks of this cut as tough, perfect or overdone to get a suggested target.")
+                    Text("Rate cooks of this cut as tough, perfect or overdone. The app then suggests a target.")
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                Text("Calibration")
+                Text("From your ratings")
             } footer: {
-                Text("Only cooks of this cut count.")
+                Text("The app uses only the cooks of this cut.")
             }
 
             Section {
@@ -103,7 +103,7 @@ private struct CutView: View {
                 dismiss()
             }
         } message: {
-            Text("Its saved cooks stay, but stop counting toward any target. A cook in progress with this cut switches to Brisket.")
+            Text("The app keeps its saved cooks, but does not use them for targets. A current cook with this cut changes to Brisket.")
         }
     }
 }
@@ -132,7 +132,7 @@ struct NewCutView: View {
                     TextField("Name, e.g. Goat shoulder", text: $name)
                 } footer: {
                     if !trimmedName.isEmpty, !model.isAvailable(name: name) {
-                        Text("There’s already a cut with that name.")
+                        Text("A cut with that name already exists.")
                     }
                 }
                 Section {
@@ -141,7 +141,7 @@ struct NewCutView: View {
                     }
                     TargetStepper(target: $target)
                 } footer: {
-                    Text("It starts with that cut’s target, then calibrates from its own ratings.\n\nThis suits tough cuts cooked slowly until tender. “Done” doesn’t mean safe to eat, so check safe temperatures separately, especially for poultry.")
+                    Text("The new cut starts with the target of that cut. After that, only its own ratings change its suggested target.\n\nUse this for tough cuts that you cook slowly until they are tender. “Done” does not mean safe to eat. Always check the safe temperature separately, especially for poultry.")
                 }
             }
             .onChange(of: baseID) { _, id in

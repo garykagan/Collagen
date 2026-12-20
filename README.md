@@ -89,6 +89,15 @@ thermometer to see anything past the first screen.
   ratings only calibrate that target. **Cooks > Cuts and targets** edits targets
   and adds custom cuts, which start from an existing cut's target. The choice is
   remembered per probe.
+- **Temperature and progress graph:** the cook screen and each saved cook show
+  the temperatures over time, one point a minute. **Overview** shows core (the
+  coldest sensor in the meat), surface (the outermost one in the meat) and
+  ambient (T8, the handle); **All sensors** shows T1 to T8. In Overview the area
+  under the core line goes from grey to green as the collagen converts, and
+  during a cook a dotted line forecasts the core temperature up to the
+  estimated done time, when that's no more than 12 hours away. Markers show where the cook reached half the target and
+  the target (dashed while it's still an estimate). Drag along the graph to
+  read the temperatures and % converted at a time.
 - **Alerts:** a local notification at about 30 minutes out, and another at the
   target. Background Bluetooth is on, so these work with the phone locked
   while it's in range of the probe.

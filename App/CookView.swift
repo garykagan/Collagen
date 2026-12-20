@@ -21,7 +21,7 @@ struct CookView: View {
             cutSection
             headline
             sensors
-            if session.history.count > 1 { chart }
+            if session.graphPoints.count > 1 { temperatureChart }
             probeSection
             Section {
                 Button("End cook and rate it") { showEndCook = true }
@@ -87,7 +87,7 @@ struct CookView: View {
                 Text("Waiting for the probe's log…").foregroundStyle(.secondary)
             }
         } footer: {
-            Text("“Done in” follows each sensor’s trend over the last 20 minutes. It can’t foresee a change of cooker, so give it about 20 minutes to settle after you move the meat.")
+            Text("“Done in” uses the temperature change of each sensor during the last 20 minutes. It cannot know about a change of cooker. After you move the meat, the estimate is not reliable for approximately 20 minutes.")
         }
     }
 
@@ -106,7 +106,7 @@ struct CookView: View {
                         Text(Units.percent(session.sensorConversions[i]))
                             .font(.caption.monospacedDigit()).frame(width: 44, alignment: .trailing)
                     } else {
-                        Text(i == 7 ? "handle" : "outside meat").font(.caption).foregroundStyle(.secondary)
+                        Text(i == 7 ? "ambient (handle)" : "not in the meat").font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 .opacity(inMeat ? 1 : 0.5)
@@ -114,19 +114,15 @@ struct CookView: View {
         }
     }
 
-    private var chart: some View {
-        Section("Progress") {
-            Chart {
-                ForEach(session.history) { point in
-                    LineMark(x: .value("Hours", point.hours), y: .value("Converted %", point.conversion * 100))
-                }
-                RuleMark(y: .value("Target", session.target * 100))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .foregroundStyle(.secondary)
-            }
-            .chartYScale(domain: 0...100)
-            .chartXAxisLabel("hours since the probe left its charger")
-            .frame(height: 200)
+    private var temperatureChart: some View {
+        Section {
+            TemperatureChart(points: session.graphPoints, target: session.target,
+                             forecast: session.coreForecast, isLive: true, fahrenheit: useFahrenheit)
+                .equatable()
+        } header: {
+            Text("Temperatures and progress")
+        } footer: {
+            Text("The green area under the core line gets darker as the collagen converts. The dotted line is the forecast for the core. Touch and move along the graph to see the values at a time.")
         }
     }
 
@@ -195,14 +191,14 @@ struct EndCookView: View {
             Form {
                 TextField("Name", text: $name)
                 Section {
-                    Picker("How did it eat?", selection: $doneness) {
+                    Picker("Result", selection: $doneness) {
                         Text("Not rated").tag(Doneness?.none)
                         Text("Tough").tag(Doneness?.some(.tough))
                         Text("Perfect").tag(Doneness?.some(.perfect))
                         Text("Overdone").tag(Doneness?.some(.overdone))
                     }
                 } footer: {
-                    Text("Rated cooks calibrate the target for \(session.cut.name). You can rate it later from the Cooks list.")
+                    Text("The app uses rated cooks to suggest a target for \(session.cut.name). You can also rate this cook later in Cooks.")
                 }
                 Section("Notes") {
                     TextField("Weight, grade, wrap, pit temp…", text: $notes, axis: .vertical)
