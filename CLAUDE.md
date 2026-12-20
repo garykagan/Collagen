@@ -17,11 +17,22 @@ and home-folder paths out of files and commits. Signing details belong in
 `Config/Local.xcconfig`, which git ignores; `Config/Signing.xcconfig` has the
 placeholders and includes it.
 
+## Releases
+
+`Config/TestFlight.plist` holds the upload options; the README has the commands.
+Exporting with it uploads to Apple, so only run that when asked. The version and
+build number live in the project-level build settings, and both `Info.plist`
+files read them from there, because the app and widget versions must match.
+
+`App/PrivacyInfo.xcprivacy` declares `UserDefaults` and no data collection.
+`ITSAppUsesNonExemptEncryption` is false: neither the app nor its packages do
+their own encryption. Update both if a change makes them untrue.
+
 ## What it is
 
 An iPhone app that reads a Combustion Predictive Thermometer over BLE and
 integrates first-order Arrhenius kinetics at each in-meat sensor to estimate
-brisket collagen conversion. The coldest in-meat sensor decides when it's done.
+collagen conversion in brisket and other tough cuts. The coldest in-meat sensor decides when it's done.
 
 ## Decisions already made
 
@@ -35,6 +46,9 @@ brisket collagen conversion. The coldest in-meat sensor decides when it's done.
 - **Probe stays out of its charger** between steaming and smoking. Docking it
   starts a new probe session, and `CookSession` resets on a new session.
   A possible follow-up is joining consecutive sessions into one cook.
+- **Cuts only differ in their target** (`CutProfile`), since k₉₀ and the target
+  trade off exactly. Kinetics stay global. Ratings calibrate only their own cut.
+  Lean cuts and chicken are left out on purpose: they're done at a temperature.
 - Conversion approaches 100 % without reaching it, so "done" is a calibrated
   target, not 100 %.
 
@@ -52,15 +66,20 @@ brisket collagen conversion. The coldest in-meat sensor decides when it's done.
     relaxing exponentially to min(median handle temperature, 100 °C). Only the
     slope is fitted, because fitting the ceiling too is unstable. `ForecastTests`
     backtests it against simulated cooks; it hasn't been checked on a real one.
-  - `Calibration`: suggests a target from rated cooks (tough / perfect / overdone).
+  - `CutProfile`: the built-in cuts and their targets, plus custom ones.
+  - `Calibration`: suggests a cut's target from its rated cooks (tough / perfect /
+    overdone). `CookRecord`s without a `cutID` predate cuts and count as brisket.
 - `App/`
   - `CookSession`: reads `probe.temperatureLogs.last` and appends new points
     incrementally. If older points were inserted, it rebuilds. Time = sequence
     number × sample period.
   - `LiveActivityController`: starts, updates, throttles and ends the activity,
     and handles the 8-hour end.
-  - `AppModel`, `CookStore`: settings and saved cooks as JSON in Documents/Cooks.
-  - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`.
+  - `AppModel`, `CookStore`: settings, cuts and each probe's chosen
+    cut in UserDefaults, and saved cooks as JSON in Documents/Cooks.
+  - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`, `CutsView`.
+    `CookView` redraws every couple of seconds, and a redrawn open menu drops
+    taps, so menus there go in an `Equatable` view like `CutMenu`.
 - `Shared/`: `CookActivityAttributes` and `Units`, compiled into both targets.
 
 ## Package pin
@@ -91,7 +110,9 @@ The library code is the same as 4.17.0. Remove the pin once a newer release is o
 - Ea = 75 kJ/mol, from the rule of thumb that the rate doubles every ~10 °C.
   Literature values for collagen *denaturation* (hundreds of kJ/mol) describe
   the fast shrinkage step, not the slow dissolving that tenderizes brisket.
-- Target defaults to 50 %, roughly what a typical long smoke reaches under these
+- Pork and lamb shoulder default to a 40 % target. The direction (younger animals,
+  less cross-linked collagen) is sound; the size is a guess.
+- Brisket's target defaults to 50 %, roughly what a typical long smoke reaches under these
   constants. It's a placeholder until cooks are rated, and an even rougher one
   for steam-then-smoke.
 - For a fixed Ea, k₉₀ and the target trade off exactly, so only the target

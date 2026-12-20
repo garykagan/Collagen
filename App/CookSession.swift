@@ -28,9 +28,8 @@ final class CookSession: ObservableObject {
     @Published private(set) var history: [HistoryPoint] = []
     @Published private(set) var bridgedGapMinutes: Double = 0
 
-    var target: Double {
-        didSet { publish() }
-    }
+    @Published private(set) var cut: CutProfile
+    var target: Double { cut.target }
 
     private(set) var parameters: KineticParameters
     private var integrator: CollagenIntegrator
@@ -45,10 +44,10 @@ final class CookSession: ObservableObject {
     private static let historySpacing: TimeInterval = 60
     private static let soonThreshold: TimeInterval = 30 * 60
 
-    init(probe: Probe, parameters: KineticParameters, target: Double) {
+    init(probe: Probe, parameters: KineticParameters, cut: CutProfile) {
         self.probe = probe
         self.parameters = parameters
-        self.target = target
+        self.cut = cut
         self.integrator = CollagenIntegrator(parameters: parameters)
         self.liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: probe.name)
 
@@ -73,9 +72,23 @@ final class CookSession: ObservableObject {
 
     func update(parameters: KineticParameters) {
         self.parameters = parameters
-        rebuild()
+        quietly { rebuild() }
+    }
+
+    func update(cut: CutProfile) {
+        guard cut != self.cut else { return }
+        self.cut = cut
+        quietly { publish() }
+    }
+
+    /// The person just changed a setting and can see the result, so don't alert
+    /// for it. A target that moved out of reach again can alert later.
+    private func quietly(_ change: () -> Void) {
+        notifiedDone = true
+        notifiedSoon = true
+        change()
         notifiedDone = summary?.reachedTarget ?? false
-        notifiedSoon = notifiedDone
+        notifiedSoon = notifiedDone || (summary?.secondsToTarget.map { $0 < Self.soonThreshold } ?? false)
     }
 
     // MARK: - Ingest
@@ -151,7 +164,7 @@ final class CookSession: ObservableObject {
         temperatures = integrator.lastSample?.temperatures ?? []
         bridgedGapMinutes = integrator.bridgedGapSeconds / 60
         notifyIfNeeded()
-        liveActivity.update(with: summary, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)
+        liveActivity.update(with: summary, cutName: cut.name, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)
     }
 
     // MARK: - Live Activity
@@ -170,7 +183,7 @@ final class CookSession: ObservableObject {
 
     private func notifyIfNeeded() {
         guard let s = summary else { return }
-        let name = "Probe \(probe.name)"
+        let name = "\(cut.name), probe \(probe.name)"
         if s.reachedTarget, !notifiedDone {
             notifiedDone = true
             notifiedSoon = true
@@ -192,6 +205,6 @@ final class CookSession: ObservableObject {
             kept.append(s)
         }
         if let last = samples.last, kept.last != last { kept.append(last) }
-        return CookRecord(date: Date(), name: name, samples: kept, doneness: doneness, notes: notes)
+        return CookRecord(date: Date(), name: name, cutID: cut.id, samples: kept, doneness: doneness, notes: notes)
     }
 }

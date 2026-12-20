@@ -12,12 +12,18 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Conversion (0…1) at the limiting sensor that counts as done.
-    @Published var target: Double {
+    /// Built-in cuts first, then custom ones.
+    @Published private(set) var cuts: [CutProfile] {
         didSet {
-            UserDefaults.standard.set(target, forKey: "target")
-            for session in sessions.values { session.target = target }
+            guard cuts != oldValue else { return }
+            Self.save(cuts, key: "cuts")
+            for session in sessions.values { session.update(cut: cut(session.cut.id)) }
         }
+    }
+
+    /// Cut chosen for each probe, so a relaunch mid-cook keeps the right target.
+    private var cutIDs: [String: String] {
+        didSet { UserDefaults.standard.set(cutIDs, forKey: "cutByProbe") }
     }
 
     let store = CookStore()
@@ -25,20 +31,22 @@ final class AppModel: ObservableObject {
     // Not @Published: sessions are created lazily while views are being built.
     private var sessions: [String: CookSession] = [:]
 
-    /// Default target: what a typical smoke reaches under the default constants
-    /// (in at ~5 °C, stall around 65–72 °C, pulled at ~94 °C, rested). It is a
-    /// placeholder until you rate a few cooks.
-    static let defaultTarget = 0.5
-
     init() {
         parameters = Self.load(KineticParameters.self, key: "parameters") ?? .default
-        target = UserDefaults.standard.object(forKey: "target") as? Double ?? Self.defaultTarget
+        var saved = Self.load([CutProfile].self, key: "cuts") ?? []
+        if saved.isEmpty, let old = UserDefaults.standard.object(forKey: "target") as? Double {
+            // Before there were cuts, the app had one target, for brisket.
+            saved = [CutProfile(id: CutProfile.brisket.id, name: CutProfile.brisket.name, target: old)]
+        }
+        cuts = CutProfile.merged(saved: saved)
+        cutIDs = UserDefaults.standard.dictionary(forKey: "cutByProbe") as? [String: String] ?? [:]
         DeviceManager.shared.initBluetooth()
     }
 
     func session(for probe: Probe) -> CookSession {
         if let existing = sessions[probe.uniqueIdentifier] { return existing }
-        let session = CookSession(probe: probe, parameters: parameters, target: target)
+        let session = CookSession(probe: probe, parameters: parameters,
+                                  cut: cut(cutIDs[probe.uniqueIdentifier]))
         sessions[probe.uniqueIdentifier] = session
         return session
     }
@@ -46,6 +54,48 @@ final class AppModel: ObservableObject {
     func appBecameActive() {
         for session in sessions.values { session.resumeLiveActivity() }
     }
+
+    // MARK: - Cuts
+
+    /// Falls back to brisket for a cut that was deleted or never chosen.
+    private func cut(_ id: String?) -> CutProfile {
+        cuts.first { $0.id == id } ?? cuts.first { $0.id == CutProfile.brisket.id } ?? .brisket
+    }
+
+    func choose(_ cutID: String, for session: CookSession) {
+        cutIDs[session.probe.uniqueIdentifier] = cutID
+        session.update(cut: cut(cutID))
+    }
+
+    func add(_ cut: CutProfile) {
+        cuts.append(cut)
+    }
+
+    func setTarget(_ target: Double, for cutID: String) {
+        guard let i = cuts.firstIndex(where: { $0.id == cutID }) else { return }
+        cuts[i].target = target
+    }
+
+    /// Custom cuts only. Ignores a blank name or one another cut uses.
+    func rename(_ cutID: String, to name: String) {
+        guard let i = cuts.firstIndex(where: { $0.id == cutID }), cuts[i].builtIn == nil,
+              isAvailable(name: name, for: cutID) else { return }
+        cuts[i].name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Custom cuts only.
+    func deleteCut(_ cutID: String) {
+        cuts.removeAll { $0.id == cutID && $0.builtIn == nil }
+    }
+
+    func isAvailable(name: String, for cutID: String? = nil) -> Bool {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !name.isEmpty && !cuts.contains {
+            $0.id != cutID && $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
+        }
+    }
+
+    // MARK: - Storage
 
     private static func save<T: Encodable>(_ value: T, key: String) {
         UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)

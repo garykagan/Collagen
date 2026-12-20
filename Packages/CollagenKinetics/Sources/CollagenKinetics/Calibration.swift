@@ -1,6 +1,6 @@
 import Foundation
 
-/// How the finished brisket actually ate.
+/// How the finished meat actually ate.
 public enum Doneness: String, Codable, CaseIterable, Sendable {
     case tough, perfect, overdone
 }
@@ -13,14 +13,29 @@ public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
     public var samples: [ProbeSample]
     public var doneness: Doneness?
     public var notes: String
+    /// `CutProfile.id`. Ratings only calibrate the target of their own cut.
+    public var cutID: String
 
-    public init(id: UUID = UUID(), date: Date, name: String, samples: [ProbeSample], doneness: Doneness? = nil, notes: String = "") {
+    public init(id: UUID = UUID(), date: Date, name: String, cutID: String = CutProfile.brisket.id, samples: [ProbeSample], doneness: Doneness? = nil, notes: String = "") {
         self.id = id
         self.date = date
         self.name = name
         self.samples = samples
         self.doneness = doneness
         self.notes = notes
+        self.cutID = cutID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        date = try c.decode(Date.self, forKey: .date)
+        name = try c.decode(String.self, forKey: .name)
+        samples = try c.decode([ProbeSample].self, forKey: .samples)
+        doneness = try c.decodeIfPresent(Doneness.self, forKey: .doneness)
+        notes = try c.decode(String.self, forKey: .notes)
+        // Cooks saved before there were cuts were all briskets.
+        cutID = try c.decodeIfPresent(String.self, forKey: .cutID) ?? CutProfile.brisket.id
     }
 
     /// Final collagen dose at the limiting sensor, hours at the reference temperature.
@@ -36,7 +51,7 @@ public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
 }
 
 public enum Calibration {
-    /// Suggests a target conversion from rated cooks, under the given parameters.
+    /// Suggests a target conversion for one cut from its rated cooks, under the given parameters.
     ///
     /// - Cooks rated perfect: the median of their final conversions.
     /// - Otherwise, when there are both tough and overdone cooks: halfway between
@@ -45,9 +60,9 @@ public enum Calibration {
     /// Only the target needs calibrating for a given Ea: with first-order kinetics,
     /// the reference rate and the target trade off exactly, so the dose in
     /// equivalent hours is the real quantity being calibrated.
-    public static func suggestedTarget(records: [CookRecord], parameters: KineticParameters) -> Double? {
+    public static func suggestedTarget(for cutID: String, records: [CookRecord], parameters: KineticParameters) -> Double? {
         func doses(_ d: Doneness) -> [Double] {
-            records.filter { $0.doneness == d }.compactMap { $0.equivalentHours(parameters: parameters) }.sorted()
+            records.filter { $0.cutID == cutID && $0.doneness == d }.compactMap { $0.equivalentHours(parameters: parameters) }.sorted()
         }
         let perfect = doses(.perfect)
         let hours: Double

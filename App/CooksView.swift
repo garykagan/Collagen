@@ -6,25 +6,13 @@ struct CooksView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
 
-    private var suggestedTarget: Double? {
-        Calibration.suggestedTarget(records: store.records, parameters: model.parameters)
-    }
-
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if let t = suggestedTarget {
-                        LabeledContent("Suggested target", value: Units.percent(t))
-                        LabeledContent("Current target", value: Units.percent(model.target))
-                        Button("Use suggested target") { model.target = t }
-                            .disabled(abs(t - model.target) < 0.005)
-                    } else {
-                        Text("Rate cooks as tough, perfect or overdone to get a suggested target.")
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("Calibration")
+                    NavigationLink("Cuts and targets") { CutsView(store: store) }
+                } footer: {
+                    Text("Rate cooks as tough, perfect or overdone to get a suggested target for each cut.")
                 }
 
                 Section("Cooks") {
@@ -35,7 +23,8 @@ struct CooksView: View {
                         NavigationLink {
                             CookRecordView(record: record, store: store)
                         } label: {
-                            CookRecordRow(record: record, parameters: model.parameters)
+                            CookRecordRow(record: record, cutName: model.cuts.first { $0.id == record.cutID }?.name,
+                                          parameters: model.parameters)
                         }
                     }
                     .onDelete { offsets in
@@ -54,13 +43,14 @@ struct CooksView: View {
 
 private struct CookRecordRow: View {
     let record: CookRecord
+    let cutName: String?
     let parameters: KineticParameters
 
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
                 Text(record.name).font(.headline)
-                Text(record.date.formatted(date: .abbreviated, time: .shortened))
+                Text("\(cutName ?? "Deleted cut") · \(record.date.formatted(date: .abbreviated, time: .shortened))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -80,6 +70,12 @@ private struct CookRecordView: View {
 
     var body: some View {
         Form {
+            Picker("Cut", selection: $record.cutID) {
+                if !model.cuts.contains(where: { $0.id == record.cutID }) {
+                    Text("Deleted cut").tag(record.cutID)
+                }
+                ForEach(model.cuts) { Text($0.name).tag($0.id) }
+            }
             Picker("How did it eat?", selection: $record.doneness) {
                 Text("Not rated").tag(Doneness?.none)
                 Text("Tough").tag(Doneness?.some(.tough))

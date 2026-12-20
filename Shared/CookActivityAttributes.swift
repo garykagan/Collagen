@@ -12,6 +12,8 @@ struct CookActivityAttributes: ActivityAttributes {
         /// Coldest in-meat sensor, °C.
         var coldestTemperature: Double
         var fahrenheit: Bool
+        /// Optional so an activity started by an older version still decodes.
+        var cutName: String?
 
         var reached: Bool { conversion >= target }
         var progress: Double { min(conversion / max(target, 0.0001), 1) }

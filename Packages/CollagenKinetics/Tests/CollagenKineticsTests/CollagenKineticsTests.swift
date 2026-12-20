@@ -92,7 +92,7 @@ final class CollagenKineticsTests: XCTestCase {
             ], doneness: d)
         }
         let records = [cook(hoursAt90: 3, .perfect), cook(hoursAt90: 5, .perfect), cook(hoursAt90: 4, .perfect), cook(hoursAt90: 1, .tough)]
-        let target = Calibration.suggestedTarget(records: records, parameters: p)!
+        let target = Calibration.suggestedTarget(for: CutProfile.brisket.id, records: records, parameters: p)!
         XCTAssertEqual(target, p.conversion(equivalentSeconds: 4 * 3600), accuracy: 1e-9)
     }
 
@@ -104,7 +104,7 @@ final class CollagenKineticsTests: XCTestCase {
             ], doneness: d)
         }
         let records = [cook(hoursAt90: 2, .tough), cook(hoursAt90: 6, .overdone)]
-        let target = Calibration.suggestedTarget(records: records, parameters: p)!
+        let target = Calibration.suggestedTarget(for: CutProfile.brisket.id, records: records, parameters: p)!
         XCTAssertEqual(target, p.conversion(equivalentSeconds: 4 * 3600), accuracy: 1e-9)
     }
 }

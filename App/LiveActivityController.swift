@@ -36,13 +36,14 @@ final class LiveActivityController {
         }
     }
 
-    func update(with summary: CollagenSummary?, fahrenheit: Bool) {
+    func update(with summary: CollagenSummary?, cutName: String, fahrenheit: Bool) {
         guard let s = summary else { return }
         let state = State(conversion: s.conversion,
                           target: s.target,
                           doneBy: s.secondsToTarget.map { Date().addingTimeInterval($0) },
                           coldestTemperature: s.limitingTemperature,
-                          fahrenheit: fahrenheit)
+                          fahrenheit: fahrenheit,
+                          cutName: cutName)
         latest = state
         guard isEnabled else { return }
 
@@ -100,7 +101,7 @@ final class LiveActivityController {
 
     private func shouldSend(_ s: State) -> Bool {
         guard let last = lastSent else { return true }
-        if last.reached != s.reached || last.fahrenheit != s.fahrenheit || abs(last.target - s.target) > 0.0001 { return true }
+        if last.reached != s.reached || last.fahrenheit != s.fahrenheit || last.cutName != s.cutName || abs(last.target - s.target) > 0.0001 { return true }
         if Int(last.conversion * 100) != Int(s.conversion * 100) { return true }
         switch (last.doneBy, s.doneBy) {
         // A far-off forecast wanders by minutes; only send moves that matter.

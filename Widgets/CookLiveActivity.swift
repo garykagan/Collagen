@@ -76,7 +76,7 @@ private struct LockScreenView: View {
             }
             ProgressView(value: state.progress).tint(state.tint)
             HStack {
-                Text("Probe \(name)")
+                Text(state.cutName ?? "Probe \(name)").lineLimit(1)
                 Spacer()
                 Text("Coldest \(Units.temperature(state.coldestTemperature, fahrenheit: state.fahrenheit)) · target \(Units.percent(state.target))")
             }
@@ -99,11 +99,9 @@ private struct ETAText: View {
         } else if state.reached {
             Text("Done").foregroundStyle(.green)
         } else if let doneBy = state.doneBy, doneBy > Date() {
-            HStack(spacing: 2) {
-                Text("~")
-                Text(timerInterval: Date()...doneBy, countsDown: true)
-                    .multilineTextAlignment(.trailing)
-            }
+            // One Text, because a timer takes all the width it can get.
+            Text("~\(Text(timerInterval: Date()...doneBy, countsDown: true))")
+                .multilineTextAlignment(.trailing)
         } else {
             Text("—")
         }

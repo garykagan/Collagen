@@ -9,6 +9,7 @@ struct CookView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage("useFahrenheit") private var useFahrenheit = true
     @State private var showEndCook = false
+    @State private var showNewCut = false
 
     init(session: CookSession) {
         self.session = session
@@ -17,6 +18,7 @@ struct CookView: View {
 
     var body: some View {
         List {
+            cutSection
             headline
             sensors
             if session.history.count > 1 { chart }
@@ -31,6 +33,18 @@ struct CookView: View {
         .onAppear { session.resumeLiveActivity() }
         .sheet(isPresented: $showEndCook) {
             EndCookView(session: session, store: model.store)
+        }
+        .sheet(isPresented: $showNewCut) {
+            NewCutView(base: session.cut) { model.choose($0.id, for: session) }
+        }
+    }
+
+    private var cutSection: some View {
+        Section {
+            CutMenu(cuts: model.cuts, selectedID: session.cut.id,
+                    choose: { model.choose($0, for: session) },
+                    newCut: { showNewCut = true })
+                .equatable()
         }
     }
 
@@ -132,13 +146,49 @@ struct CookView: View {
     }
 }
 
+/// Equatable so it skips the cook screen's redraws, every couple of seconds:
+/// redrawing an open menu makes it drop taps.
+private struct CutMenu: View, Equatable {
+    let cuts: [CutProfile]
+    let selectedID: String
+    let choose: (String) -> Void
+    let newCut: () -> Void
+
+    nonisolated static func == (a: CutMenu, b: CutMenu) -> Bool {
+        a.cuts == b.cuts && a.selectedID == b.selectedID
+    }
+
+    var body: some View {
+        LabeledContent("Cut") {
+            Menu {
+                Picker("Cut", selection: Binding(get: { selectedID }, set: { choose($0) })) {
+                    ForEach(cuts) { Text($0.name).tag($0.id) }
+                }
+                Divider()
+                Button("New cut…", systemImage: "plus") { newCut() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(cuts.first { $0.id == selectedID }?.name ?? "—")
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+            }
+        }
+    }
+}
+
 struct EndCookView: View {
     let session: CookSession
     @ObservedObject var store: CookStore
     @Environment(\.dismiss) private var dismiss
-    @State private var name = "Brisket " + Date().formatted(date: .abbreviated, time: .omitted)
+    @State private var name: String
     @State private var doneness: Doneness? = nil
     @State private var notes = ""
+
+    init(session: CookSession, store: CookStore) {
+        self.session = session
+        self.store = store
+        _name = State(initialValue: session.cut.name + " " + Date().formatted(date: .abbreviated, time: .omitted))
+    }
 
     var body: some View {
         NavigationStack {
@@ -152,7 +202,7 @@ struct EndCookView: View {
                         Text("Overdone").tag(Doneness?.some(.overdone))
                     }
                 } footer: {
-                    Text("Rated cooks calibrate the target. You can rate it later from the Cooks list.")
+                    Text("Rated cooks calibrate the target for \(session.cut.name). You can rate it later from the Cooks list.")
                 }
                 Section("Notes") {
                     TextField("Weight, grade, wrap, pit temp…", text: $notes, axis: .vertical)

@@ -8,20 +8,11 @@ struct SettingsView: View {
 
     @State private var activationEnergyKJ = 75.0
     @State private var rateAt90 = 0.17
-    @State private var targetPercent = 50.0
 
     var body: some View {
         NavigationStack {
             Form {
                 Toggle("Fahrenheit", isOn: $useFahrenheit)
-
-                Section {
-                    Stepper(value: $targetPercent, in: 5...99, step: 1) {
-                        LabeledContent("Done at", value: String(format: "%.0f %% converted", targetPercent))
-                    }
-                } footer: {
-                    Text("Rate a few cooks, then use the suggested target from the Cooks list.")
-                }
 
                 Section {
                     LabeledContent("Activation energy (kJ/mol)") {
@@ -33,7 +24,7 @@ struct SettingsView: View {
                             .keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                     }
                     Button("Restore defaults") {
-                        load(KineticParameters.default, target: AppModel.defaultTarget)
+                        load(KineticParameters.default)
                     }
                 } header: {
                     Text("Kinetics")
@@ -43,7 +34,7 @@ struct SettingsView: View {
 
                     The default rate fits ~80 % of collagen dissolved after 9.5 h at 90 °C in beef eye of round (Fareh, Massey University, 2018). The default Ea is the "rate doubles every ~10 °C" rule of thumb, not a brisket measurement.
 
-                    For a fixed Ea, the rate and the target trade off exactly, so calibrating the target is enough. Ea changes how much hotter temperatures count, which only cooks at different pit temperatures can pin down.
+                    For a fixed Ea, the rate and the target trade off exactly, so calibrating each cut’s target is enough (Cooks > Cuts and targets). These values apply to every cut. Ea changes how much hotter temperatures count, which only cooks at different pit temperatures can pin down.
                     """)
                 }
             }
@@ -58,18 +49,16 @@ struct SettingsView: View {
                                                                  referenceRatePerHour: rateAt90,
                                                                  referenceTemperature: 90)
                         }
-                        model.target = targetPercent / 100
                         dismiss()
                     }
                 }
             }
-            .onAppear { load(model.parameters, target: model.target) }
+            .onAppear { load(model.parameters) }
         }
     }
 
-    private func load(_ p: KineticParameters, target: Double) {
+    private func load(_ p: KineticParameters) {
         activationEnergyKJ = p.activationEnergy / 1000
         rateAt90 = p.referenceRatePerHour
-        targetPercent = (target * 100).rounded()
     }
 }

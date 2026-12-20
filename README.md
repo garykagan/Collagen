@@ -2,7 +2,12 @@
 
 Reads every sensor of a Combustion Predictive Thermometer and integrates
 first-order Arrhenius kinetics at each one. The coldest in-meat sensor decides
-when the brisket is done.
+when the meat is done.
+
+It's built around brisket, and also has pork shoulder, lamb shoulder, beef chuck
+and short ribs. You can add your own cuts. It suits tough cuts cooked slowly until
+tender, not lean or quick ones such as chicken breast. "Done" means tender, not
+safe to eat, so check safe temperatures separately.
 
 ## Build
 
@@ -29,6 +34,35 @@ The model has its own tests that run without the app:
 cd Packages/CollagenKinetics && swift test
 ```
 
+## TestFlight
+
+This needs a paid Apple Developer membership, and an app record in App Store
+Connect with the bundle ID `<BUNDLE_ID_PREFIX>.brisketcollagen`.
+
+In Xcode, set the destination to **Any iOS Device**, choose **Product >
+Archive**, then **Distribute App > TestFlight & App Store**. Or from the
+command line:
+
+```sh
+xcodebuild archive -project BrisketCollagen.xcodeproj -scheme BrisketCollagen \
+  -destination 'generic/platform=iOS' -archivePath build/Collagen.xcarchive
+xcodebuild -exportArchive -archivePath build/Collagen.xcarchive \
+  -exportOptionsPlist Config/TestFlight.plist -exportPath build/export \
+  -allowProvisioningUpdates
+```
+
+The second command uploads the build to Apple. If it fails with "Copy failed",
+Homebrew's `rsync` is getting in the way: put
+`PATH=/usr/bin:/bin:/usr/sbin:/sbin` in front of it.
+
+The version and build number are
+`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the project's build
+settings, shared by the app and the widget. Raise the version for a new
+release; the upload raises the build number itself if it's already taken.
+
+TestFlight builds don't have the simulated probe, so testers need a Combustion
+thermometer to see anything past the first screen.
+
 ## How it works
 
 - **Data:** the app reads the SDK's per-session temperature log, not live
@@ -51,10 +85,14 @@ cd Packages/CollagenKinetics && swift test
   against 30–55 for holding temperatures. Those cooks are idealized, so
   expect worse from real ones. It can't foresee a change of cooker, wrapping,
   or the end of a stall.
+- **Cuts:** pick the cut on the cook screen. Each has its own target, and its
+  ratings only calibrate that target. **Cooks > Cuts and targets** edits targets
+  and adds custom cuts, which start from an existing cut's target. The choice is
+  remembered per probe.
 - **Alerts:** a local notification at about 30 minutes out, and another at the
   target. Background Bluetooth is on, so these work with the phone locked
   while it's in range of the probe.
-- **Live Activity:** the `CollagenWidgets` extension shows percent converted,
+- **Live Activity:** the `CollagenWidgets` extension shows the cut, percent converted,
   progress to target, the coldest temperature and a self-running countdown on
   the Lock Screen and in the Dynamic Island. It starts when you open a cook and
   updates whenever the percent ticks over, the finish time moves by more than 2 min
@@ -73,12 +111,14 @@ cd Packages/CollagenKinetics && swift test
 |---|---|---|
 | k at 90 °C | 0.169 /h | A first-order fit to one endpoint: ~80 % of collagen dissolved after 9.5 h at 90 °C in beef semitendinosus (Fareh, *The Characterisation of Key Processes in Sous Vide Meat Cooking*, Massey University, 2018). Brisket collagen is more cross-linked. |
 | Ea | 75 kJ/mol | The rule of thumb that the rate doubles every ~10 °C. Published values for collagen *denaturation* run to hundreds of kJ/mol, but denaturation is the fast shrinkage step, not the slow dissolving that makes brisket tender. |
-| Target | 50 % | What a typical smoke reaches under the defaults: in at ~5 °C, a stall at 65–72 °C, pulled at ~94 °C, then rested. |
+| Target, brisket | 50 % | What a typical smoke reaches under the defaults: in at ~5 °C, a stall at 65–72 °C, pulled at ~94 °C, then rested. |
+| Target, beef chuck and short ribs | 50 % | Copied from brisket. |
+| Target, pork and lamb shoulder | 40 % | A guess. The animals are younger, so their collagen is less cross-linked and turns tender sooner, but how much sooner isn't measured here. |
 
 **Calibrating:** for a fixed Ea, k₉₀ and the target trade off exactly. Only
 their combination, the collagen dose, matters, so calibrating the target is
-enough. End each cook, rate it tough / perfect / overdone, and the Cooks
-screen suggests a target. That's the median dose of your perfect cooks, or
+enough. End each cook, rate it tough / perfect / overdone, and the cut's
+screen suggests a target from the cooks of that cut. That's the median dose of your perfect cooks, or
 halfway between your toughest and most overdone if you have no perfect ones
 yet. Ea only shows up when you compare cooks at different pit temperatures.
 Saved cooks keep their per-minute samples and a CSV export, so you can fit Ea

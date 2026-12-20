@@ -27,7 +27,7 @@ struct ProbeListView: View {
                     }
                 }
             }
-            .navigationTitle("Brisket")
+            .navigationTitle("Collagen")
             .navigationDestination(for: String.self) { id in
                 if let probe = probes.first(where: { $0.uniqueIdentifier == id }) {
                     CookView(session: model.session(for: probe))
