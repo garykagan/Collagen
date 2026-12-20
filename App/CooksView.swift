@@ -71,6 +71,14 @@ private struct CookRecordView: View {
 
     var body: some View {
         Form {
+            if record.samples.count > 1 {
+                Section {
+                    CookGraphCard(points: GraphPoint.points(from: record.samples, parameters: model.parameters),
+                                  target: model.cut(record.cutID).target, fahrenheit: useFahrenheit)
+                } footer: {
+                    Text("Touch and move along the graph to see the values at a time. The green area gets darker as the collagen converts.")
+                }
+            }
             Picker("Cut", selection: $record.cutID) {
                 if !model.cuts.contains(where: { $0.id == record.cutID }) {
                     Text("Deleted cut").tag(record.cutID)
@@ -85,17 +93,6 @@ private struct CookRecordView: View {
             }
             if let h = record.equivalentHours(parameters: model.parameters) {
                 LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", h, Units.temperature(model.parameters.referenceTemperature, fahrenheit: useFahrenheit)))
-                LabeledContent("Converted", value: Units.percent(model.parameters.conversion(equivalentSeconds: h * 3600)))
-            }
-            if record.samples.count > 1 {
-                Section {
-                    TemperatureChart(points: GraphPoint.points(from: record.samples, parameters: model.parameters),
-                                     target: model.cut(record.cutID).target, fahrenheit: useFahrenheit)
-                } header: {
-                    Text("Temperatures and progress")
-                } footer: {
-                    Text("The green area under the core line gets darker as the collagen converts. The markers show where the cook got to half the target and to the target.")
-                }
             }
             Section("Notes") {
                 TextField("Notes", text: $record.notes, axis: .vertical)

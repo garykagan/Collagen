@@ -16,6 +16,12 @@ enum Units {
         return duration(max((seconds / step).rounded() * step, 60))
     }
 
+    /// Keeps each number on the same line as its unit.
+    static func keepTogether(_ text: String) -> String {
+        text.replacingOccurrences(of: " °", with: "\u{00A0}°")
+            .replacingOccurrences(of: " %", with: "\u{00A0}%")
+    }
+
     static func duration(_ seconds: TimeInterval) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }

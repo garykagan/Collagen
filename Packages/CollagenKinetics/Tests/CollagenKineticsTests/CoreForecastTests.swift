@@ -29,6 +29,18 @@ final class CoreForecastTests: XCTestCase {
         XCTAssertLessThanOrEqual(forecast.last!.celsius, TemperatureTrend.wetMeatLimit + 0.001)
     }
 
+    func testConversionRisesFromNowToTheTargetAtTheEstimatedTime() {
+        let integrator = heating(minutes: 30)
+        let target = 0.5
+        let eta = integrator.summary(target: target)!.secondsToTarget!
+        let forecast = integrator.coreForecast(for: eta, step: 300)
+        XCTAssertEqual(forecast.first!.conversion, integrator.limitingConversion!, accuracy: 1e-12)
+        for (a, b) in zip(forecast, forecast.dropFirst()) {
+            XCTAssertGreaterThanOrEqual(b.conversion, a.conversion)
+        }
+        XCTAssertEqual(forecast.last!.conversion, target, accuracy: 0.005)
+    }
+
     func testLimitingConversionMatchesTheSummary() {
         let integrator = heating(minutes: 30)
         XCTAssertEqual(integrator.limitingConversion!, integrator.summary(target: 0.5)!.conversion, accuracy: 1e-12)

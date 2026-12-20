@@ -35,15 +35,19 @@ public struct CollagenSummary: Equatable, Sendable {
     public var secondsToTarget: TimeInterval?
 }
 
-/// One point of a temperature forecast.
+/// One point of a forecast.
 public struct TemperatureForecastPoint: Equatable, Sendable {
     /// Seconds since the start of the probe session.
     public var time: TimeInterval
+    /// The coldest in-meat temperature.
     public var celsius: Double
+    /// Converted at the in-meat sensor with the least, 0…1.
+    public var conversion: Double
 
-    public init(time: TimeInterval, celsius: Double) {
+    public init(time: TimeInterval, celsius: Double, conversion: Double) {
         self.time = time
         self.celsius = celsius
+        self.conversion = conversion
     }
 }
 
@@ -109,22 +113,38 @@ public struct CollagenIntegrator: Sendable {
         return inMeat(last).map { conversion(sensor: $0) }.min()
     }
 
-    /// The coldest in-meat temperature from the last sample to `duration` later,
-    /// with each sensor following the trend that `summary`'s forecast uses.
-    /// One point per `step`. Empty if no sensor is in the meat.
+    /// The coldest in-meat temperature and the least conversion from the last
+    /// sample to `duration` later, with each sensor following the trend that
+    /// `summary`'s forecast uses. One point per `step`. Empty if no sensor is in
+    /// the meat.
     public func coreForecast(for duration: TimeInterval, step: TimeInterval) -> [TemperatureForecastPoint] {
         guard let last = lastSample, duration > 0, step > 0 else { return [] }
         let sensors = inMeat(last)
         guard !sensors.isEmpty else { return [] }
         let (window, ceiling) = trendWindow(last: last)
         let trends = sensors.map { TemperatureTrend.fit(window, sensor: $0, ceiling: ceiling) }
+        var equivalent = sensors.map { equivalentSeconds[$0] }
+        var rates = trends.map { parameters.relativeRate(atCelsius: $0.temperature(after: 0)) }
         var points: [TemperatureForecastPoint] = []
         var t: TimeInterval = 0
         while true {
             let coldest = trends.map { $0.temperature(after: t) }.min()!
-            points.append(TemperatureForecastPoint(time: last.time + t, celsius: coldest))
+            let least = parameters.conversion(equivalentSeconds: equivalent.min()!)
+            points.append(TemperatureForecastPoint(time: last.time + t, celsius: coldest, conversion: least))
             if t >= duration { break }
-            t = min(t + step, duration)
+            // Integrate to the next point in steps of at most a minute, as
+            // `time(toAccumulate:along:)` does, so the forecast reaches the
+            // target at the same time as `secondsToTarget`.
+            let next = min(t + step, duration)
+            while t < next {
+                let dt = min(60, next - t)
+                for k in trends.indices {
+                    let rate = parameters.relativeRate(atCelsius: trends[k].temperature(after: t + dt))
+                    equivalent[k] += 0.5 * (rates[k] + rate) * dt
+                    rates[k] = rate
+                }
+                t += dt
+            }
         }
         return points
     }

@@ -70,7 +70,9 @@ thermometer to see anything past the first screen.
   period. When the phone gets back in range, `connect()` downloads the missed
   points and the integral is rebuilt with no gaps.
 - **Which sensors count:** T1 (the tip) through the virtual surface sensor,
-  which Combustion picks as the outermost sensor still in the meat.
+  which Combustion picks as the outermost sensor still in the meat. The cook
+  screen's Thermometer section shows them as "In the meat: T1–T4", to check the
+  probe is deep enough.
 - **Model:** k(T) = k₉₀ · exp[−(Ea/R)(1/T − 1/T₉₀)]. Each step uses the rate
   averaged across the step, and conversion is 1 − exp(−∫k dt).
 - **Collagen dose:** ∫k dt / k₉₀, shown as "hours at 90 °C". It depends only on
@@ -89,15 +91,19 @@ thermometer to see anything past the first screen.
   ratings only calibrate that target. **Cooks > Cuts and targets** edits targets
   and adds custom cuts, which start from an existing cut's target. The choice is
   remembered per probe.
-- **Temperature and progress graph:** the cook screen and each saved cook show
-  the temperatures over time, one point a minute. **Overview** shows core (the
-  coldest sensor in the meat), surface (the outermost one in the meat) and
-  ambient (T8, the handle); **All sensors** shows T1 to T8. In Overview the area
-  under the core line goes from grey to green as the collagen converts, and
-  during a cook a dotted line forecasts the core temperature up to the
-  estimated done time, when that's no more than 12 hours away. Markers show where the cook reached half the target and
-  the target (dashed while it's still an estimate). Drag along the graph to
-  read the temperatures and % converted at a time.
+- **Headline and graph:** the cook screen and each saved cook open with one
+  card, like the Stocks app: a big "% converted", a status line ("Done in
+  approximately 1 hr, 40 min (at 6:05 PM)", or when the target was reached),
+  the current temperatures, then a graph of the temperatures over time, one
+  point a minute. **Overview** shows core (the coldest sensor in the meat),
+  surface (the outermost one in the meat) and ambient (T8, the handle); **All
+  sensors** shows T1 to T8. In Overview the area under the core line goes from
+  grey to green as the collagen converts, and during a cook a dotted line
+  forecasts the core temperature up to the estimated done time, when that's no
+  more than 12 hours away. Markers show where the cook reached half the target
+  and the target (dashed while it's still an estimate). Drag along the graph and
+  the three lines at the top show that time instead, or the forecast after
+  "Now".
 - **Alerts:** a local notification at about 30 minutes out, and another at the
   target. Background Bluetooth is on, so these work with the phone locked
   while it's in range of the probe.

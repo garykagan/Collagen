@@ -19,9 +19,7 @@ struct CookView: View {
     var body: some View {
         List {
             cutSection
-            headline
-            sensors
-            if session.graphPoints.count > 1 { temperatureChart }
+            graphCard
             probeSection
             Section {
                 Button("End cook and rate it") { showEndCook = true }
@@ -45,6 +43,9 @@ struct CookView: View {
                     choose: { model.choose($0, for: session) },
                     newCut: { showNewCut = true })
                 .equatable()
+            if let s = session.summary {
+                LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", s.equivalentHoursAtReference, referenceLabel))
+            }
         }
     }
 
@@ -52,83 +53,33 @@ struct CookView: View {
         Units.temperature(model.parameters.referenceTemperature, fahrenheit: useFahrenheit)
     }
 
-    @ViewBuilder private var headline: some View {
+    /// The headline and the graph, in one card.
+    private var graphCard: some View {
         Section {
-            if let s = session.summary {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(Units.percent(s.conversion))
-                        .font(.system(size: 64, weight: .semibold, design: .rounded).monospacedDigit())
-                    Text("collagen converted at the coldest sensor")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    ProgressView(value: min(s.conversion / max(s.target, 0.0001), 1)) {
-                        Text("Target \(Units.percent(s.target))").font(.caption)
-                    }
-                    .tint(s.reachedTarget ? .green : .orange)
-                }
-                .padding(.vertical, 4)
-
-                LabeledContent("Done in") {
-                    if s.reachedTarget {
-                        Text("Done").foregroundStyle(.green)
-                    } else if let eta = s.secondsToTarget {
-                        Text("about " + Units.estimate(eta))
-                    } else {
-                        Text("—")
-                    }
-                }
-                LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", s.equivalentHoursAtReference, referenceLabel))
-                LabeledContent("Coldest sensor",
-                               value: "T\(s.limitingSensor + 1) · \(Units.temperature(s.limitingTemperature, fahrenheit: useFahrenheit))")
-                if session.bridgedGapMinutes > 0 {
-                    LabeledContent("Gaps filled by estimate", value: String(format: "%.0f min", session.bridgedGapMinutes))
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text("Waiting for the probe's log…").foregroundStyle(.secondary)
-            }
+            CookGraphCard(points: session.graphPoints, target: session.target,
+                          forecast: session.coreForecast, now: now, fahrenheit: useFahrenheit)
         } footer: {
-            Text("“Done in” uses the temperature change of each sensor during the last 20 minutes. It cannot know about a change of cooker. After you move the meat, the estimate is not reliable for approximately 20 minutes.")
+            Text("Touch and move along the graph to see the values at a time. The green area gets darker as the collagen converts. The dotted line and “Done in” use the temperature change during the last 20 minutes. After you move the meat, they are not reliable for approximately 20 minutes.")
         }
     }
 
-    private var sensors: some View {
-        Section("Sensors") {
-            ForEach(0..<8, id: \.self) { i in
-                let inMeat = session.inMeatSensors.contains(i)
-                HStack {
-                    Text("T\(i + 1)").font(.body.monospacedDigit()).frame(width: 32, alignment: .leading)
-                    Text(Units.temperature(i < session.temperatures.count ? session.temperatures[i] : nil, fahrenheit: useFahrenheit))
-                        .font(.body.monospacedDigit())
-                        .frame(width: 72, alignment: .trailing)
-                    Spacer()
-                    if inMeat {
-                        ProgressView(value: min(session.sensorConversions[i], 1)).frame(width: 90)
-                        Text(Units.percent(session.sensorConversions[i]))
-                            .font(.caption.monospacedDigit()).frame(width: 44, alignment: .trailing)
-                    } else {
-                        Text(i == 7 ? "ambient (handle)" : "not in the meat").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .opacity(inMeat ? 1 : 0.5)
-            }
-        }
-    }
-
-    private var temperatureChart: some View {
-        Section {
-            TemperatureChart(points: session.graphPoints, target: session.target,
-                             forecast: session.coreForecast, isLive: true, fahrenheit: useFahrenheit)
-                .equatable()
-        } header: {
-            Text("Temperatures and progress")
-        } footer: {
-            Text("The green area under the core line gets darker as the collagen converts. The dotted line is the forecast for the core. Touch and move along the graph to see the values at a time.")
-        }
+    private var now: CookGraphCard.Now? {
+        guard let sample = session.latestSample, let s = session.summary else { return nil }
+        return CookGraphCard.Now(sample: sample, conversion: s.conversion, secondsToTarget: s.secondsToTarget)
     }
 
     private var probeSection: some View {
         Section("Thermometer") {
             LabeledContent("Connection", value: probe.connectionState.label)
+            if let deepest = session.inMeatSensors.max() {
+                // The tip is T1 and the sensors are in a row, so the ones in the
+                // meat are always T1 up to a point. Shows if the probe is deep enough.
+                LabeledContent("In the meat", value: deepest == 0 ? "T1" : "T1–T\(deepest + 1)")
+            }
+            if session.bridgedGapMinutes > 0 {
+                LabeledContent("Gaps filled by estimate", value: String(format: "%.0f min", session.bridgedGapMinutes))
+                    .foregroundStyle(.secondary)
+            }
             if let synced = probe.percentOfLogsSynced {
                 LabeledContent("Log downloaded", value: "\(synced) %")
             }

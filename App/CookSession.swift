@@ -14,9 +14,8 @@ final class CookSession: ObservableObject {
     let liveActivity: LiveActivityController
 
     @Published private(set) var summary: CollagenSummary?
-    @Published private(set) var sensorConversions: [Double] = Array(repeating: 0, count: 8)
     @Published private(set) var inMeatSensors: Set<Int> = []
-    @Published private(set) var temperatures: [Double] = []
+    @Published private(set) var latestSample: ProbeSample?
     /// One point a minute, for the temperature graph.
     @Published private(set) var graphPoints: [GraphPoint] = []
     /// The core temperature from now to the estimated done time, for the graph.
@@ -175,9 +174,8 @@ final class CookSession: ObservableObject {
     private func publish() {
         summary = integrator.summary(target: target)
         updateCoreForecast()
-        sensorConversions = (0..<integrator.equivalentSeconds.count).map { integrator.conversion(sensor: $0) }
         inMeatSensors = Set(integrator.lastSample?.inMeatSensors ?? [])
-        temperatures = integrator.lastSample?.temperatures ?? []
+        latestSample = integrator.lastSample
         bridgedGapMinutes = integrator.bridgedGapSeconds / 60
         notifyIfNeeded()
         liveActivity.update(with: summary, cutName: cut.name, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)

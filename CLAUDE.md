@@ -61,8 +61,10 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   - `KineticParameters`: k(T) = k₉₀·exp[−(Ea/R)(1/T − 1/T₉₀)].
   - `CollagenIntegrator`: trapezoid-averaged rate, accumulated as equivalent
     seconds at 90 °C per sensor. Conversion = 1 − exp(−k₉₀·eq). ETA comes
-    from `TemperatureTrend`, and so does `coreForecast`, the coldest in-meat
-    temperature up to a given time, which the graph draws as a dotted line.
+    from `TemperatureTrend`, and so does `coreForecast`: the coldest in-meat
+    temperature and the least conversion up to a given time, integrated the
+    same way, so it reaches the target at the ETA. The graph draws it as a
+    dotted line.
   - `TemperatureTrend`: per-sensor forecast from a line fit over the last 20 min,
     relaxing exponentially to min(median handle temperature, 100 °C). Only the
     slope is fitted, because fitting the ceiling too is unstable. `ForecastTests`
@@ -81,13 +83,18 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`, `CutsView`.
     `CookView` redraws every couple of seconds, and a redrawn open menu drops
     taps, so menus there go in an `Equatable` view like `CutMenu`.
-  - `TemperatureChart`: Swift Charts graph of `CookSession.graphPoints` or a
-    saved cook's samples (one a minute, thinned to 500 points), each with its
-    % converted. It's the only graph: progress shows as shading under the core
-    line, markers at half the target and the target, and the core forecast
-    (`CookSession.coreForecast`, redone once a minute). Ambient is T8, the same
-    sensor the forecast uses. It's `Equatable` too, so the cook screen only
-    redraws it when a point is added.
+  - `CookGraphCard` (in `TemperatureChart.swift`): the headline and graph in
+    one card, Stocks-style. The big %, status line and temperatures show the
+    latest reading, or the time under the finger while dragging. It redraws
+    with every sample.
+  - `TemperatureChart`: the Swift Charts graph in that card, of
+    `CookSession.graphPoints` or a saved cook's samples (one a minute, thinned
+    to 500 points), each with its % converted. Progress shows as shading under
+    the core line, markers at half the target and the target, and the core
+    forecast (`CookSession.coreForecast`, redone once a minute). Ambient is T8,
+    the same sensor the forecast uses. It's `Equatable`, with the selection
+    passed in as a value, so it only redraws when a point is added or the
+    finger moves.
 - `Shared/`: `CookActivityAttributes` and `Units`, compiled into both targets.
 
 ## Package pin
