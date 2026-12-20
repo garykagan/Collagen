@@ -74,7 +74,8 @@ private struct CookRecordView: View {
             if record.samples.count > 1 {
                 Section {
                     CookGraphCard(points: GraphPoint.points(from: record.samples, parameters: model.parameters),
-                                  target: model.cut(record.cutID).target, fahrenheit: useFahrenheit)
+                                  target: model.cut(record.cutID).target, start: record.startDate,
+                                  fahrenheit: useFahrenheit)
                 } footer: {
                     Text("Touch and move along the graph to see the values at a time. The green area gets darker as the collagen converts.")
                 }

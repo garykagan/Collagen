@@ -22,6 +22,24 @@ enum Units {
             .replacingOccurrences(of: " %", with: "\u{00A0}%")
     }
 
+    /// A clock time, with its day when that isn't today: "6:12 PM",
+    /// "11:30 PM yesterday", "2:15 AM tomorrow", "6:12 PM Sat" within a week,
+    /// else "6:12 PM Dec 3".
+    static func clock(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        let time = date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, timeZone: calendar.timeZone))
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
+                                           to: calendar.startOfDay(for: date)).day ?? 0
+        switch days {
+        case 0: return time
+        case -1: return time + " yesterday"
+        case 1: return time + " tomorrow"
+        case -6...6:
+            return time + " " + date.formatted(Date.FormatStyle(timeZone: calendar.timeZone).weekday(.abbreviated))
+        default:
+            return time + " " + date.formatted(Date.FormatStyle(timeZone: calendar.timeZone).month(.abbreviated).day())
+        }
+    }
+
     static func duration(_ seconds: TimeInterval) -> String {
         Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }

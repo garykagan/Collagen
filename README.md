@@ -91,6 +91,10 @@ thermometer to see anything past the first screen.
   ratings only calibrate that target. **Cooks > Cuts and targets** edits targets
   and adds custom cuts, which start from an existing cut's target. The choice is
   remembered per probe.
+- **Probe names:** name a probe in the cook screen's Thermometer section ("Point
+  end"). The name is kept on the phone by serial number, because the probe
+  itself can't store one, so Combustion's app won't show it. Clear it to go back
+  to the serial number.
 - **Headline and graph:** the cook screen and each saved cook open with one
   card, like the Stocks app: a big "% converted", a status line ("Done in
   approximately 1 hr, 40 min (at 6:05 PM)", or when the target was reached),
@@ -103,13 +107,19 @@ thermometer to see anything past the first screen.
   more than 12 hours away. Markers show where the cook reached half the target
   and the target (dashed while it's still an estimate). Drag along the graph and
   the three lines at the top show that time instead, or the forecast after
-  "Now".
+  "Now". Times are clock times, and the graph starts at the first reading the
+  phone has. On a cook that crosses midnight, times also say their day ("11:30 PM
+  yesterday"), and the weekday shows under the first tick of each new day. Cooks saved by earlier builds have no start time, so they show
+  hours and minutes since the probe left its charger instead.
 - **Alerts:** a local notification at about 30 minutes out, and another at the
   target. Background Bluetooth is on, so these work with the phone locked
   while it's in range of the probe.
-- **Live Activity:** the `CollagenWidgets` extension shows the cut, percent converted,
-  progress to target, the coldest temperature and a self-running countdown on
-  the Lock Screen and in the Dynamic Island. It starts when you open a cook and
+- **Live Activity:** the `CollagenWidgets` extension shows a small copy of the cook
+  card on the Lock Screen and in the expanded Dynamic Island: the percent
+  converted and the target, when it's done, a small graph of the core with its
+  shading and dotted forecast, and the core, surface and ambient temperatures.
+  The finish shows as a self-running countdown and a clock time when it's
+  within 12 hours, and as an approximate time when it's further off. It starts when you open a cook and
   updates whenever the percent ticks over, the finish time moves by more than 2 min
   (or 5 % of the time left, if that's more), or
   every 5 min. If no data arrives for 10 min it shows "Out of range". Reaching

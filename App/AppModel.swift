@@ -26,6 +26,12 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(cutIDs, forKey: "cutByProbe") }
     }
 
+    /// Names given to probes in this app. The probe can't store a name: it only
+    /// has an ID number and a color code, which this app doesn't show.
+    @Published private(set) var probeNames: [String: String] {
+        didSet { UserDefaults.standard.set(probeNames, forKey: "nameByProbe") }
+    }
+
     let store = CookStore()
 
     // Not @Published: sessions are created lazily while views are being built.
@@ -40,19 +46,39 @@ final class AppModel: ObservableObject {
         }
         cuts = CutProfile.merged(saved: saved)
         cutIDs = UserDefaults.standard.dictionary(forKey: "cutByProbe") as? [String: String] ?? [:]
+        probeNames = UserDefaults.standard.dictionary(forKey: "nameByProbe") as? [String: String] ?? [:]
         DeviceManager.shared.initBluetooth()
     }
 
     func session(for probe: Probe) -> CookSession {
         if let existing = sessions[probe.uniqueIdentifier] { return existing }
         let session = CookSession(probe: probe, parameters: parameters,
-                                  cut: cut(cutIDs[probe.uniqueIdentifier]))
+                                  cut: cut(cutIDs[probe.uniqueIdentifier]), name: name(for: probe))
         sessions[probe.uniqueIdentifier] = session
         return session
     }
 
     func appBecameActive() {
         for session in sessions.values { session.resumeLiveActivity() }
+    }
+
+    // MARK: - Probe names
+
+    /// The name given in this app, else "Probe" and the serial number.
+    func name(for probe: Probe) -> String {
+        customName(for: probe)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Probe \(probe.name)"
+    }
+
+    /// As typed, so a space between words survives while typing.
+    func customName(for probe: Probe) -> String? {
+        probeNames[probe.uniqueIdentifier]
+    }
+
+    /// A blank name goes back to the serial number.
+    func setName(_ name: String, for probe: Probe) {
+        let blank = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        probeNames[probe.uniqueIdentifier] = blank ? nil : name
+        sessions[probe.uniqueIdentifier]?.update(name: self.name(for: probe))
     }
 
     // MARK: - Cuts

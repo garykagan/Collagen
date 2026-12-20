@@ -26,7 +26,7 @@ struct CookView: View {
                     .disabled(session.summary == nil)
             }
         }
-        .navigationTitle("Probe \(probe.name)")
+        .navigationTitle(model.name(for: probe))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.resumeLiveActivity() }
         .sheet(isPresented: $showEndCook) {
@@ -57,7 +57,8 @@ struct CookView: View {
     private var graphCard: some View {
         Section {
             CookGraphCard(points: session.graphPoints, target: session.target,
-                          forecast: session.coreForecast, now: now, fahrenheit: useFahrenheit)
+                          forecast: session.coreForecast, now: now, start: session.startDate,
+                          fahrenheit: useFahrenheit)
         } footer: {
             Text("Touch and move along the graph to see the values at a time. The green area gets darker as the collagen converts. The dotted line and “Done in” use the temperature change during the last 20 minutes. After you move the meat, they are not reliable for approximately 20 minutes.")
         }
@@ -70,6 +71,14 @@ struct CookView: View {
 
     private var probeSection: some View {
         Section("Thermometer") {
+            LabeledContent("Name") {
+                TextField("Probe \(probe.name)", text: Binding(
+                    get: { model.customName(for: probe) ?? "" },
+                    set: { model.setName($0, for: probe) }))
+                    .multilineTextAlignment(.trailing)
+                    .submitLabel(.done)
+            }
+            LabeledContent("Serial number", value: probe.name)
             LabeledContent("Connection", value: probe.connectionState.label)
             if let deepest = session.inMeatSensors.max() {
                 // The tip is T1 and the sensors are in a row, so the ones in the

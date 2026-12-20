@@ -56,13 +56,17 @@ struct ProbeListView: View {
 
 private struct ProbeRow: View {
     @ObservedObject var probe: Probe
+    @EnvironmentObject private var model: AppModel
     @AppStorage("useFahrenheit") private var useFahrenheit = true
 
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
-                Text("Probe \(probe.name)").font(.headline)
-                Text(probe.connectionState.label).font(.caption).foregroundStyle(.secondary)
+                Text(model.name(for: probe)).font(.headline)
+                Text(model.customName(for: probe) == nil
+                     ? probe.connectionState.label
+                     : "Probe \(probe.name) · \(probe.connectionState.label)")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Text(Units.temperature(probe.virtualTemperatures?.coreTemperature, fahrenheit: useFahrenheit))

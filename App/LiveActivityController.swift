@@ -12,7 +12,8 @@ final class LiveActivityController {
     typealias State = CookActivityAttributes.ContentState
 
     private let probeID: String
-    private let probeName: String
+    /// For the alert. A started activity keeps the name it started with.
+    var probeName: String
     private var activity: Activity<CookActivityAttributes>?
     private var stateTask: Task<Void, Never>?
     private var latest: State?
@@ -36,14 +37,27 @@ final class LiveActivityController {
         }
     }
 
-    func update(with summary: CollagenSummary?, cutName: String, fahrenheit: Bool) {
+    /// Shows the same as the cook screen's card: `points` and `forecast` are
+    /// its graph, and `sample` is the latest reading.
+    func update(with summary: CollagenSummary?, sample: ProbeSample?, points: [GraphPoint],
+                forecast: [TemperatureForecastPoint], startDate: Date?, cutName: String, fahrenheit: Bool) {
         guard let s = summary else { return }
+        let temperatures = Dictionary(uniqueKeysWithValues: sample.map {
+            TemperatureChart.values(for: $0, mode: .overview)
+        } ?? [])
+        // The same points as the card's graph, so the times match.
+        let reachedAt = TemperatureChart.thinned(points).first { $0.conversion >= s.target }
         let state = State(conversion: s.conversion,
                           target: s.target,
                           doneBy: s.secondsToTarget.map { Date().addingTimeInterval($0) },
-                          coldestTemperature: s.limitingTemperature,
+                          coldestTemperature: temperatures["Core"] ?? s.limitingTemperature,
                           fahrenheit: fahrenheit,
-                          cutName: cutName)
+                          cutName: cutName,
+                          surfaceTemperature: temperatures["Surface"],
+                          ambientTemperature: temperatures["Ambient"],
+                          reachedAfter: reachedAt?.time,
+                          reachedAt: reachedAt.flatMap { p in startDate.map { $0.addingTimeInterval(p.time) } },
+                          graph: Self.sparkline(points: points, forecast: forecast))
         latest = state
         guard isEnabled else { return }
 
@@ -78,6 +92,20 @@ final class LiveActivityController {
     }
 
     // MARK: - Private
+
+    private static func sparkline(points: [GraphPoint], forecast: [TemperatureForecastPoint]) -> CookActivityAttributes.Sparkline? {
+        typealias Sparkline = CookActivityAttributes.Sparkline
+        let shown = Sparkline.evenlySpaced(points.compactMap { p in
+            TemperatureChart.values(for: p.sample, mode: .overview).first { $0.0 == "Core" }.map { (p, $0.1) }
+        }, count: Sparkline.maximumPoints)
+        guard shown.count > 1 else { return nil }
+        let ahead = Sparkline.evenlySpaced(forecast, count: Sparkline.maximumForecastPoints)
+        return Sparkline(minutes: shown.map { Int(($0.0.time / 60).rounded()) },
+                         core: shown.map { Int(($0.1 * 10).rounded()) },
+                         percent: shown.map { Int(($0.0.conversion * 100).rounded()) },
+                         forecastMinutes: ahead.map { Int(($0.time / 60).rounded()) },
+                         forecastCore: ahead.map { Int(($0.celsius * 10).rounded()) })
+    }
 
     private func start() {
         guard activity == nil,
@@ -122,7 +150,7 @@ final class LiveActivityController {
             if alert {
                 await activity.update(content, alertConfiguration: AlertConfiguration(
                     title: "Collagen target reached",
-                    body: "Probe \(name)",
+                    body: "\(name)",
                     sound: .default))
             } else {
                 await activity.update(content)

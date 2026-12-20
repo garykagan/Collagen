@@ -15,9 +15,13 @@ public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
     public var notes: String
     /// `CutProfile.id`. Ratings only calibrate the target of their own cut.
     public var cutID: String
+    /// The clock time of sample time 0, when the probe left its charger. nil for
+    /// cooks saved before it was kept.
+    public var startDate: Date?
 
-    public init(id: UUID = UUID(), date: Date, name: String, cutID: String = CutProfile.brisket.id, samples: [ProbeSample], doneness: Doneness? = nil, notes: String = "") {
+    public init(id: UUID = UUID(), date: Date, name: String, cutID: String = CutProfile.brisket.id, samples: [ProbeSample], doneness: Doneness? = nil, notes: String = "", startDate: Date? = nil) {
         self.id = id
+        self.startDate = startDate
         self.date = date
         self.name = name
         self.samples = samples
@@ -36,6 +40,7 @@ public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
         notes = try c.decode(String.self, forKey: .notes)
         // Cooks saved before there were cuts were all briskets.
         cutID = try c.decodeIfPresent(String.self, forKey: .cutID) ?? CutProfile.brisket.id
+        startDate = try c.decodeIfPresent(Date.self, forKey: .startDate)
     }
 
     /// Final collagen dose at the limiting sensor, hours at the reference temperature.

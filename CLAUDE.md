@@ -75,11 +75,17 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
 - `App/`
   - `CookSession`: reads `probe.temperatureLogs.last` and appends new points
     incrementally. If older points were inserted, it rebuilds. Time = sequence
-    number × sample period.
+    number × sample period. The probe has no clock, so `startDate` (time 0 as a
+    clock time) is the earliest "now − newest sample time" seen; arrival is
+    only ever late. Saved cooks keep it as `CookRecord.startDate`; older ones
+    have nil and the graph falls back to elapsed time (`TimeAxis`). Day names
+    come from `Units.clock` and only show when the graph crosses midnight.
   - `LiveActivityController`: starts, updates, throttles and ends the activity,
     and handles the 8-hour end.
-  - `AppModel`, `CookStore`: settings, cuts and each probe's chosen
-    cut in UserDefaults, and saved cooks as JSON in Documents/Cooks.
+  - `AppModel`, `CookStore`: settings, cuts, and each probe's chosen
+    cut and name in UserDefaults, and saved cooks as JSON in Documents/Cooks.
+    The probe can't store a name (only an ID 1–8 and a color code), so names
+    are app-side, keyed by `uniqueIdentifier`.
   - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`, `CutsView`.
     `CookView` redraws every couple of seconds, and a redrawn open menu drops
     taps, so menus there go in an `Equatable` view like `CutMenu`.
@@ -96,6 +102,9 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     passed in as a value, so it only redraws when a point is added or the
     finger moves.
 - `Shared/`: `CookActivityAttributes` and `Units`, compiled into both targets.
+  The activity state carries a `Sparkline` (at most 40 graph points and 12
+  forecast points, as integers) so the Live Activity can draw the card's graph
+  and stay well under ActivityKit's 4 KB limit.
 
 ## Package pin
 

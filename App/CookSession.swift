@@ -22,8 +22,15 @@ final class CookSession: ObservableObject {
     /// Worked out once a minute, when a graph point is added.
     @Published private(set) var coreForecast: [TemperatureForecastPoint] = []
     @Published private(set) var bridgedGapMinutes: Double = 0
+    /// The clock time of sample time 0, so the card can show clock times.
+    /// The probe only counts samples, so this is worked out from when they
+    /// arrive: the newest sample is about now. Arrival can only be late, so the
+    /// earliest result is the best one.
+    @Published private(set) var startDate: Date?
 
     @Published private(set) var cut: CutProfile
+    /// The probe's name in this app, for notifications and the Live Activity.
+    private(set) var name: String
     var target: Double { cut.target }
 
     private(set) var parameters: KineticParameters
@@ -40,12 +47,13 @@ final class CookSession: ObservableObject {
     private static let soonThreshold: TimeInterval = 30 * 60
     private static let forecastHorizon: TimeInterval = 12 * 3600
 
-    init(probe: Probe, parameters: KineticParameters, cut: CutProfile) {
+    init(probe: Probe, parameters: KineticParameters, cut: CutProfile, name: String) {
         self.probe = probe
+        self.name = name
         self.parameters = parameters
         self.cut = cut
         self.integrator = CollagenIntegrator(parameters: parameters)
-        self.liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: probe.name)
+        self.liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: name)
 
         // connect() keeps reconnecting and downloads the probe's stored log.
         probe.connect()
@@ -69,6 +77,11 @@ final class CookSession: ObservableObject {
     func update(parameters: KineticParameters) {
         self.parameters = parameters
         quietly { rebuild() }
+    }
+
+    func update(name: String) {
+        self.name = name
+        liveActivity.probeName = name
     }
 
     func update(cut: CutProfile) {
@@ -96,6 +109,7 @@ final class CookSession: ObservableObject {
 
         if log.id != sessionID {
             sessionID = log.id
+            startDate = nil
             notifiedDone = false
             notifiedSoon = false
             samples = log.dataPoints.map { Self.sample(from: $0, period: period) }
@@ -176,9 +190,14 @@ final class CookSession: ObservableObject {
         updateCoreForecast()
         inMeatSensors = Set(integrator.lastSample?.inMeatSensors ?? [])
         latestSample = integrator.lastSample
+        if let last = integrator.lastSample {
+            let start = Date().addingTimeInterval(-last.time)
+            if startDate.map({ start < $0 }) ?? true { startDate = start }
+        }
         bridgedGapMinutes = integrator.bridgedGapSeconds / 60
         notifyIfNeeded()
-        liveActivity.update(with: summary, cutName: cut.name, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)
+        liveActivity.update(with: summary, sample: integrator.lastSample, points: graphPoints, forecast: coreForecast,
+                            startDate: startDate, cutName: cut.name, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)
     }
 
     // MARK: - Live Activity
@@ -197,7 +216,7 @@ final class CookSession: ObservableObject {
 
     private func notifyIfNeeded() {
         guard let s = summary else { return }
-        let name = "\(cut.name), probe \(probe.name)"
+        let name = "\(cut.name), \(self.name)"
         if s.reachedTarget, !notifiedDone {
             notifiedDone = true
             notifiedSoon = true
@@ -219,6 +238,7 @@ final class CookSession: ObservableObject {
             kept.append(s)
         }
         if let last = samples.last, kept.last != last { kept.append(last) }
-        return CookRecord(date: Date(), name: name, cutID: cut.id, samples: kept, doneness: doneness, notes: notes)
+        return CookRecord(date: Date(), name: name, cutID: cut.id, samples: kept, doneness: doneness, notes: notes,
+                          startDate: startDate)
     }
 }
