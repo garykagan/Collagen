@@ -67,7 +67,8 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     dotted line.
   - `TemperatureTrend`: per-sensor forecast from a line fit over the last 20 min,
     relaxing exponentially to min(median handle temperature, 100 °C). Only the
-    slope is fitted, because fitting the ceiling too is unstable. `ForecastTests`
+    slope is fitted, because fitting the ceiling too is unstable. No ETA until
+    `CollagenIntegrator.forecastWarmUp` (5 min) of readings. `ForecastTests`
     backtests it against simulated cooks; it hasn't been checked on a real one.
   - `CutProfile`: the built-in cuts and their targets, plus custom ones.
   - `Calibration`: suggests a cut's target from its rated cooks (tough / perfect /

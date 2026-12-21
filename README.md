@@ -83,8 +83,9 @@ thermometer to see anything past the first screen.
   last 20 minutes and levels off at the cooker temperature (the handle sensor),
   or at 100 °C if that's lower, since wet meat can't get much hotter than
   boiling. The same kinetics then run along those curves until the slowest
-  sensor reaches the target. With under 5 minutes of data it holds the current
-  temperatures instead. In simulated cooks (heat conduction, a stall, pit
+  sensor reaches the target. With under 5 minutes of data there is no trend, so
+  there's no estimate yet: the card counts down to it, and the graph shows a
+  placeholder until its first minute. In simulated cooks (heat conduction, a stall, pit
   cycling, sensor noise) with 1–3 hours left, it was typically off by 1–5 minutes,
   against 30–55 for holding temperatures. Those cooks are idealized, so
   expect worse from real ones. It can't foresee a change of cooker, wrapping,

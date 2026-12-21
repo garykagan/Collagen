@@ -30,7 +30,8 @@ public struct CollagenSummary: Equatable, Sendable {
     public var reachedTarget: Bool { conversion >= target }
     /// Forecast time until every in-meat sensor reaches the target, with each one
     /// following its recent trend (see `TemperatureTrend`). It can't foresee a
-    /// change of cooker, wrapping, or the end of a stall. nil if the meat is too
+    /// change of cooker, wrapping, or the end of a stall. nil during the first
+    /// `CollagenIntegrator.forecastWarmUp` of readings, or if the meat is too
     /// cold for the estimate to mean anything.
     public var secondsToTarget: TimeInterval?
 }
@@ -176,9 +177,16 @@ public struct CollagenIntegrator: Sendable {
         )
     }
 
+    /// How much of a cook the forecast needs before it gives an estimate. With
+    /// less, there is no trend, and holding the current temperatures gives
+    /// estimates of days for meat that just went in.
+    public static let forecastWarmUp: TimeInterval = TemperatureTrend.minimumSpan
+
     private func forecast(sensors: [Int], last: ProbeSample, target: Double) -> TimeInterval? {
         let neededEquivalent = parameters.equivalentSeconds(forConversion: target)
         let (window, ceiling) = trendWindow(last: last)
+        guard let first = window.first, last.time - first.time >= Self.forecastWarmUp,
+              window.count >= TemperatureTrend.minimumSamples else { return nil }
 
         var worst: TimeInterval = 0
         for i in sensors {

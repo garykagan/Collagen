@@ -98,9 +98,26 @@ struct CookGraphCard: View {
                                  fahrenheit: fahrenheit, axis: axis, selectedHours: selectedHours,
                                  select: $selectedHours)
                     .equatable()
+            } else {
+                graphPlaceholder(hasReadings: reading != nil)
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Where the graph goes until it has two points, a minute apart.
+    private func graphPlaceholder(hasReadings: Bool) -> some View {
+        VStack(spacing: 10) {
+            ProgressView()
+            Text(hasReadings ? "The graph starts after 1 minute of readings."
+                             : "Keep your phone near the thermometer.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 160)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.top, 8)
     }
 
     // MARK: - Readout
@@ -141,7 +158,7 @@ struct CookGraphCard: View {
     private var reachedTarget: Bool { (now?.conversion ?? points.last?.conversion ?? 0) >= target }
 
     private func statusLine(for reading: Reading?, reachedAt: GraphPoint?, axis: TimeAxis) -> String {
-        guard let reading else { return "Waiting for the probe's log…" }
+        guard let reading else { return "Waiting for readings from the probe" }
         let time = axis.label(reading.time / 3600)
         if reading.isForecast { return "At \(time) (forecast)" }
         if !reading.isLatest { return "At \(time)" }
@@ -149,7 +166,13 @@ struct CookGraphCard: View {
             return reachedAt.map { "Target reached at \(axis.label($0.hours))" } ?? "Target reached"
         }
         guard let now else { return "Ended at \(time), below the target" }
-        guard let eta = now.secondsToTarget else { return "No estimate yet" }
+        guard let eta = now.secondsToTarget else {
+            // The forecast needs a few minutes of readings to see a trend.
+            let span = now.sample.time - (points.first?.time ?? now.sample.time)
+            let wait = CollagenIntegrator.forecastWarmUp - span
+            guard wait > 0 else { return "No estimate yet" }
+            return "Estimate in approximately \(Int((wait / 60).rounded(.up))) min"
+        }
         let estimate = "Done in approximately \(Units.estimate(eta))"
         // A clock time without a date is only clear within the next 12 hours.
         guard eta <= 12 * 3600 else { return estimate }

@@ -17,9 +17,13 @@ struct ProbeListView: View {
         NavigationStack {
             List {
                 if probes.isEmpty {
-                    ContentUnavailableView("Looking for your thermometer",
-                                           systemImage: "thermometer.medium",
-                                           description: Text("Remove it from the charger. Keep your phone near it."))
+                    ContentUnavailableView {
+                        Label("Looking for your thermometer", systemImage: "thermometer.medium")
+                    } description: {
+                        Text("Remove it from the charger. Keep your phone near it.")
+                    } actions: {
+                        ProgressView()
+                    }
                 }
                 ForEach(probes, id: \.uniqueIdentifier) { probe in
                     NavigationLink(value: probe.uniqueIdentifier) {
