@@ -93,7 +93,7 @@ private struct CookRecordView: View {
                 Text("Overdone").tag(Doneness?.some(.overdone))
             }
             if let h = record.equivalentHours(parameters: model.parameters) {
-                LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", h, Units.temperature(model.parameters.referenceTemperature, fahrenheit: useFahrenheit)))
+                EquivalentTimeRow(hours: h, parameters: model.parameters, fahrenheit: useFahrenheit)
             }
             Section("Notes") {
                 TextField("Notes", text: $record.notes, axis: .vertical)

@@ -75,8 +75,10 @@ thermometer to see anything past the first screen.
   probe is deep enough.
 - **Model:** k(T) = k₉₀ · exp[−(Ea/R)(1/T − 1/T₉₀)]. Each step uses the rate
   averaged across the step, and conversion is 1 − exp(−∫k dt).
-- **Collagen dose:** ∫k dt / k₉₀, shown as "hours at 90 °C". It depends only on
-  Ea, so it's the number to compare between cooks.
+- **Equal to (equivalent time):** ∫k dt / k₉₀, shown as "Equal to: 4.2 h at
+  90 °C", the time at 90 °C that gives the same collagen breakdown. It depends
+  only on Ea, so it's the number to compare between cooks. Food science calls
+  this a cook value; the row's info button explains it in plain words.
 - **Done in:** a forecast. Each in-meat sensor follows its own trend over the
   last 20 minutes and levels off at the cooker temperature (the handle sensor),
   or at 100 °C if that's lower, since wet meat can't get much hotter than
@@ -141,9 +143,9 @@ thermometer to see anything past the first screen.
 | Target, pork and lamb shoulder | 40 % | A guess. The animals are younger, so their collagen is less cross-linked and turns tender sooner, but how much sooner isn't measured here. |
 
 **Calibrating:** for a fixed Ea, k₉₀ and the target trade off exactly. Only
-their combination, the collagen dose, matters, so calibrating the target is
+their combination, the equivalent time at 90 °C, matters, so calibrating the target is
 enough. End each cook, rate it tough / perfect / overdone, and the cut's
-screen suggests a target from the cooks of that cut. That's the median dose of your perfect cooks, or
+screen suggests a target from the cooks of that cut. That's the median equivalent time of your perfect cooks, or
 halfway between your toughest and most overdone if you have no perfect ones
 yet. Ea only shows up when you compare cooks at different pit temperatures.
 Saved cooks keep their per-minute samples and a CSV export, so you can fit Ea

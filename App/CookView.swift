@@ -44,13 +44,11 @@ struct CookView: View {
                     newCut: { showNewCut = true })
                 .equatable()
             if let s = session.summary {
-                LabeledContent("Collagen dose", value: String(format: "%.1f h at %@", s.equivalentHoursAtReference, referenceLabel))
+                EquivalentTimeRow(hours: s.equivalentHoursAtReference, parameters: model.parameters,
+                                  fahrenheit: useFahrenheit)
+                    .equatable()
             }
         }
-    }
-
-    private var referenceLabel: String {
-        Units.temperature(model.parameters.referenceTemperature, fahrenheit: useFahrenheit)
     }
 
     /// The headline and the graph, in one card.

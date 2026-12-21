@@ -43,7 +43,7 @@ public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
         startDate = try c.decodeIfPresent(Date.self, forKey: .startDate)
     }
 
-    /// Final collagen dose at the limiting sensor, hours at the reference temperature.
+    /// Final equivalent time at the limiting sensor, hours at the reference temperature.
     public func equivalentHours(parameters: KineticParameters) -> Double? {
         var integrator = CollagenIntegrator(parameters: parameters)
         integrator.add(contentsOf: samples)
@@ -63,7 +63,7 @@ public enum Calibration {
     ///   the most-converted tough cook and the least-converted overdone cook.
     ///
     /// Only the target needs calibrating for a given Ea: with first-order kinetics,
-    /// the reference rate and the target trade off exactly, so the dose in
+    /// the reference rate and the target trade off exactly, so the equivalent time in
     /// equivalent hours is the real quantity being calibrated.
     public static func suggestedTarget(for cutID: String, records: [CookRecord], parameters: KineticParameters) -> Double? {
         func doses(_ d: Doneness) -> [Double] {

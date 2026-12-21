@@ -22,7 +22,7 @@ public struct CollagenSummary: Equatable, Sendable {
     public var limitingSensor: Int
     /// Converted fraction at the limiting sensor, 0…1.
     public var conversion: Double
-    /// Collagen "dose" at the limiting sensor, as hours at the reference temperature.
+    /// Equivalent time (the app's "Equal to" row) at the limiting sensor, as hours at the reference temperature.
     /// Depends only on Ea, so it survives changes to the reference rate.
     public var equivalentHoursAtReference: Double
     public var limitingTemperature: Double

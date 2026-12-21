@@ -12,7 +12,10 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Toggle("Fahrenheit", isOn: $useFahrenheit)
+                Picker("Temperature", selection: $useFahrenheit) {
+                    Text("Fahrenheit").tag(true)
+                    Text("Celsius").tag(false)
+                }
 
                 Section {
                     LabeledContent("Rate at 90 °C") {
