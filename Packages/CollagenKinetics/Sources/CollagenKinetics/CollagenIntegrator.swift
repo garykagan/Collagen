@@ -31,9 +31,14 @@ public struct CollagenSummary: Equatable, Sendable {
     /// Forecast time until every in-meat sensor reaches the target, with each one
     /// following its recent trend (see `TemperatureTrend`). It can't foresee a
     /// change of cooker, wrapping, or the end of a stall. nil during the first
-    /// `CollagenIntegrator.forecastWarmUp` of readings, or if the meat is too
-    /// cold for the estimate to mean anything.
+    /// `CollagenIntegrator.forecastWarmUp` of readings, while the probe is out of
+    /// the meat, or if the meat is too cold for the estimate to mean anything.
     public var secondsToTarget: TimeInterval?
+    /// The probe is out of the meat, or not back to its temperature yet. Until
+    /// then the conversion stays where it was.
+    public var probeIsOut = false
+    /// Time until there are enough readings for a forecast. 0 once there are.
+    public var forecastWait: TimeInterval = 0
 }
 
 /// One point of a forecast.
@@ -58,6 +63,9 @@ public struct TemperatureForecastPoint: Equatable, Sendable {
 /// steps of at most a minute along a straight line between them) and the result is accumulated as equivalent seconds at the reference temperature.
 /// Conversion is then 1 − exp(−k_ref · equivalent seconds), which is exact for
 /// first-order kinetics given that average rate.
+///
+/// Readings from while the probe was out of the meat don't count. The time does:
+/// the meat stayed hot, so it's bridged like a gap once the probe is back.
 public struct CollagenIntegrator: Sendable {
     public let parameters: KineticParameters
     public private(set) var equivalentSeconds: [Double]
@@ -69,6 +77,13 @@ public struct CollagenIntegrator: Sendable {
     private static let longestStep: TimeInterval = 60
     /// Samples for fitting the trend. May hold some older than the window.
     private var recent: [ProbeSample] = []
+    private var removal = ProbeRemoval()
+    /// `equivalentSeconds` at the last few samples, because it takes some of them
+    /// to notice that the probe is out.
+    private var history: [(time: TimeInterval, equivalentSeconds: [Double])] = []
+    private var equivalentSecondsWhenRemoved: [Double] = []
+    /// °C. Further off than this after the probe was out, it's in another place.
+    private static let samePlace = 1.5
 
     public init(parameters: KineticParameters, sensorCount: Int = 8) {
         self.parameters = parameters
@@ -81,12 +96,57 @@ public struct CollagenIntegrator: Sendable {
         guard let previous = lastSample else {
             lastSample = sample
             recent = [sample]
+            _ = removal.update(sample)
+            remember(sample.time)
             return
         }
         let dt = sample.time - previous.time
         guard dt > 0 else { return }
-        if dt > maximumGap { bridgedGapSeconds += dt }
 
+        lastSample = sample
+        switch removal.update(sample) {
+        case .removed(let before):
+            recent.removeAll { $0.time > before.time }
+            equivalentSecondsWhenRemoved = history.last { $0.time <= before.time }?.equivalentSeconds ?? equivalentSeconds
+            return
+        case .returned(let before):
+            // What was counted before the drop was noticed is part of this.
+            let counted = equivalentSeconds
+            equivalentSeconds = equivalentSecondsWhenRemoved
+            accumulate(from: before, to: sample)
+            equivalentSeconds = zip(equivalentSeconds, counted).map(max)
+            // In another place it's another temperature, and not a trend.
+            let moved = inMeat(sample).contains {
+                abs(sample.temperatures[$0] - before.temperatures[$0]) > Self.samePlace
+            }
+            recent = moved ? [sample] : recent + [sample]
+            remember(sample.time)
+            return
+        case .gaveUp:
+            recent = [sample]
+            remember(sample.time)
+            return
+        case nil:
+            if removal.lastInMeat != nil { return }
+        }
+
+        if dt > maximumGap { bridgedGapSeconds += dt }
+        accumulate(from: previous, to: sample)
+        remember(sample.time)
+        recent.append(sample)
+        // Trim in batches so adding a sample stays cheap.
+        if recent.count > 64, recent[recent.count / 2].time < sample.time - TemperatureTrend.window {
+            recent.removeFirst(recent.count / 2)
+        }
+    }
+
+    private mutating func remember(_ time: TimeInterval) {
+        history.removeAll { $0.time < time - ProbeRemoval.longestSpan }
+        history.append((time, equivalentSeconds))
+    }
+
+    private mutating func accumulate(from previous: ProbeSample, to sample: ProbeSample) {
+        let dt = sample.time - previous.time
         let count = min(equivalentSeconds.count, sample.temperatures.count, previous.temperatures.count)
         // Across a gap the temperature is taken to change in a straight line. The
         // rate doesn't: it grows exponentially, so averaging only the two ends
@@ -103,12 +163,6 @@ public struct CollagenIntegrator: Sendable {
             }
             equivalentSeconds[i] += sum * dt / Double(steps)
         }
-        lastSample = sample
-        recent.append(sample)
-        // Trim in batches so adding a sample stays cheap.
-        if recent.count > 64, recent[recent.count / 2].time < sample.time - TemperatureTrend.window {
-            recent.removeFirst(recent.count / 2)
-        }
     }
 
     public mutating func add<S: Sequence>(contentsOf samples: S) where S.Element == ProbeSample {
@@ -119,19 +173,23 @@ public struct CollagenIntegrator: Sendable {
         parameters.conversion(equivalentSeconds: equivalentSeconds[sensor])
     }
 
+    /// The latest sample, or the last one before the probe was taken out. Outside
+    /// the meat, the probe can't tell which of its sensors belong in it.
+    private var lastSampleInMeat: ProbeSample? { removal.lastInMeat ?? lastSample }
+
     /// Conversion at the in-meat sensor with the least, as in `summary`, but
     /// without the forecast, so it's cheap to call for every sample.
     public var limitingConversion: Double? {
-        guard let last = lastSample else { return nil }
+        guard let last = lastSampleInMeat else { return nil }
         return inMeat(last).map { conversion(sensor: $0) }.min()
     }
 
     /// The coldest in-meat temperature and the least conversion from the last
     /// sample to `duration` later, with each sensor following the trend that
     /// `summary`'s forecast uses. One point per `step`. Empty if no sensor is in
-    /// the meat.
+    /// the meat, or the probe is out.
     public func coreForecast(for duration: TimeInterval, step: TimeInterval) -> [TemperatureForecastPoint] {
-        guard let last = lastSample, duration > 0, step > 0 else { return [] }
+        guard removal.lastInMeat == nil, let last = lastSample, duration > 0, step > 0 else { return [] }
         let sensors = inMeat(last)
         guard !sensors.isEmpty else { return [] }
         let (window, ceiling) = trendWindow(last: last)
@@ -173,9 +231,11 @@ public struct CollagenIntegrator: Sendable {
         return (window, TemperatureTrend.ceiling(window))
     }
 
+    public var probeIsOut: Bool { removal.lastInMeat != nil }
+
     public func summary(target: Double) -> CollagenSummary? {
-        guard let last = lastSample else { return nil }
-        let sensors = inMeat(last)
+        guard let last = lastSample, let counted = lastSampleInMeat else { return nil }
+        let sensors = inMeat(counted)
         guard let limiting = sensors.min(by: { equivalentSeconds[$0] < equivalentSeconds[$1] }) else { return nil }
 
         let x = conversion(sensor: limiting)
@@ -185,7 +245,9 @@ public struct CollagenIntegrator: Sendable {
             equivalentHoursAtReference: equivalentSeconds[limiting] / 3600,
             limitingTemperature: last.temperatures[limiting],
             target: target,
-            secondsToTarget: forecast(sensors: sensors, last: last, target: target)
+            secondsToTarget: probeIsOut ? nil : forecast(sensors: sensors, last: last, target: target),
+            probeIsOut: probeIsOut,
+            forecastWait: max(0, Self.forecastWarmUp - (last.time - (recent.first?.time ?? last.time)))
         )
     }
 

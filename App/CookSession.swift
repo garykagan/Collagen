@@ -11,7 +11,8 @@ import CollagenKinetics
 /// exact in time and fills itself back in after the phone loses the probe.
 ///
 /// The parts that don't need the SDK are in the CollagenKinetics package, with
-/// tests: `CookTracker`, `LogDownload`, `CookAlerts` and `ActiveCook`.
+/// tests: `CookTracker`, `LogDownload`, `CookAlerts`, `ActiveCook`,
+/// `AutosaveSchedule` and `StartDateEstimate`.
 @MainActor
 final class CookSession: ObservableObject {
     let probe: Probe
@@ -33,9 +34,6 @@ final class CookSession: ObservableObject {
     /// How much of the probe's log is in, while it downloads. nil once it's complete.
     @Published private(set) var downloadPercent: Int?
     /// The clock time of sample time 0, so the card can show clock times.
-    /// The probe only counts samples, so this is worked out from when they
-    /// arrive: the newest sample is about now. Arrival can only be late, so the
-    /// earliest result is the best one.
     @Published private(set) var startDate: Date?
     @Published private(set) var hasEnded = false
 
@@ -55,11 +53,12 @@ final class CookSession: ObservableObject {
     private var tracker: CookTracker
     private var download = LogDownload()
     private var graphPointsChanged = false
-    private var lastSave = Date.distantPast
+    private var probeWasOut = false
+    private var autosave = AutosaveSchedule()
+    private var startEstimate = StartDateEstimate()
     private var subscriptions = Set<AnyCancellable>()
 
     private static let forecastHorizon: TimeInterval = 12 * 3600
-    private static let saveInterval: TimeInterval = 5 * 60
 
     /// `cook` is what the app remembers about this probe, and `remember` keeps it.
     init(probe: Probe, parameters: KineticParameters, cut: CutProfile, name: String,
@@ -175,7 +174,7 @@ final class CookSession: ObservableObject {
         cook = new
         tracker.setWindow(start: new.start, end: nil)
         graphPointsChanged = true
-        lastSave = .distantPast
+        autosave = AutosaveSchedule()
         liveActivity.reset()
     }
 
@@ -187,6 +186,7 @@ final class CookSession: ObservableObject {
         if log.id != cook?.sessionID {
             // The probe was in its charger, so this is a new cook. Keep the old one.
             save(now: true)
+            startEstimate = StartDateEstimate()
             startDate = nil
             download = LogDownload()
             tracker = CookTracker(parameters: tracker.parameters)
@@ -195,7 +195,9 @@ final class CookSession: ObservableObject {
 
         let period = Double(log.sessionInformation.samplePeriod) / 1000
         let points = tracker.graphPoints.count
-        let changed = tracker.update(points: log.dataPoints, sequence: \.sequenceNum) { Self.sample(from: $0, period: period) }
+        let changed = tracker.update(points: log.dataPoints, sequence: \.sequenceNum) {
+            probe.simulatedSample(for: $0) ?? Self.sample(from: $0, period: period)
+        }
         let before = download
         if let newest = tracker.newestTime {
             download.update(percent: probe.percentOfLogsSynced, newestTime: newest)
@@ -226,12 +228,16 @@ final class CookSession: ObservableObject {
             // The ended cook's card shows its last point, so that has to be the end.
             graphPoints.append(GraphPoint(sample: last, conversion: tracker.integrator.limitingConversion ?? 0))
         }
+        if probeWasOut != tracker.integrator.probeIsOut {
+            probeWasOut.toggle()
+            graphPointsChanged = true // Hide the forecast, or bring it back.
+        }
         updateCoreForecast()
         inMeatSensors = Set(last?.inMeatSensors ?? [])
         latestSample = last
         if let newest = tracker.newestTime {
-            let start = Date().addingTimeInterval(-newest)
-            if startDate.map({ start < $0 }) ?? true { startDate = start }
+            startEstimate.update(newestTime: newest)
+            if startDate != startEstimate.date { startDate = startEstimate.date }
         }
         bridgedGapMinutes = tracker.integrator.bridgedGapSeconds / 60
 
@@ -289,7 +295,7 @@ final class CookSession: ObservableObject {
     /// Every 5 minutes, or right away with `now`.
     func save(now: Bool = false) {
         guard var saving = cook, !tracker.samples.isEmpty,
-              now || Date().timeIntervalSince(lastSave) >= Self.saveInterval else { return }
+              now || autosave.isDue() else { return }
         let existing = store.record(saving.recordID)
         // Someone who deletes the cook doesn't want it back.
         let deleted = saving.wasSaved && existing == nil
@@ -299,7 +305,7 @@ final class CookSession: ObservableObject {
         if !deleted, isNews, tracker.isWorthSaving, store.save(currentRecord(for: saving)) {
             saving.wasSaved = true
         }
-        lastSave = Date()
+        autosave.saved()
         cook = saving
     }
 

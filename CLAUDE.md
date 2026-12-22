@@ -72,6 +72,10 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     slope is fitted, because fitting the ceiling too is unstable. No ETA until
     `CollagenIntegrator.forecastWarmUp` (5 min) of readings. `ForecastTests`
     backtests it against simulated cooks; it hasn't been checked on a real one.
+  - `ProbeRemoval`: notices when the probe is taken out (to wrap the meat) and when
+    it's back, from how fast T1–T4 change. `CollagenIntegrator` pauses until then
+    and bridges the time. Its thresholds come from simulated cooks with a guessed
+    sensor delay of 40 s (tried up to 180 s), not from a real probe.
   - `CutProfile`: the built-in cuts and their targets, plus custom ones.
   - `CookTracker`: turns the probe's whole log into one cook (samples, integral,
     graph points), appending or rebuilding. A cook is a window (`start`, `end`)
@@ -81,8 +85,13 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     before that is wrong. The app shows none, and sends no alerts, until then.
   - `ActiveCook`: what's remembered per probe across restarts (session, window,
     saved cook's ID, sent alerts). `CookAlerts` decides when to alert.
+  - `CookTiming.swift`: the clock rules, which take `now` as an argument so tests
+    can step through a long cook: `AutosaveSchedule`, `StartDateEstimate` and
+    `LiveActivityUpdates` (when the activity needs an update).
   - `CookArchive`: the saved cooks' JSON files, and their CSV.
   - `GraphPoint`: a sample with its % converted.
+  - `SimulatedCook`: a made-up cook from a heat conduction model. The simulated
+    probe plays one, and `ForecastTests` uses it for the backtests.
   - `Calibration`: suggests a cut's target from its rated cooks (tough / perfect /
     overdone). `CookRecord`s without a `cutID` predate cuts and count as brisket.
 - `App/`
@@ -96,8 +105,7 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     only ever late. Saved cooks keep it as `CookRecord.startDate`; older ones
     have nil and the graph falls back to elapsed time (`TimeAxis`). Day names
     come from `Units.clock` and only show when the graph crosses midnight.
-  - `LiveActivityController`: starts, updates, throttles and ends the activity,
-    and handles the 8-hour end.
+  - `LiveActivityController`: starts, updates and ends the activity, and handles the 8-hour end.
   - `AppModel`, `CookStore`: settings, cuts, and each probe's chosen
     cut, name and `ActiveCook` in UserDefaults, and saved cooks as JSON in
     Documents/Cooks. `AppModel` resumes a running cook when its probe turns up.
@@ -144,7 +152,11 @@ The library code is the same as 4.17.0. Remove the pin once a newer release is o
   `ProbeTemperatureLog.id` and `temperatureLogs.last` instead.
 - `samplePeriod` is in milliseconds.
 - Debug builds can call `DeviceManager.shared.addSimulatedProbe()`. Its
-  temperatures are random.
+  temperatures are random and the app can't set them, so
+  `App/SimulatedReadings.swift` swaps in `SimulatedCook.steamThenSmoke` as the
+  log is read, by sequence number: one log point a second becomes one minute of
+  cooking. `probe.virtualTemperatures` is still random there, so use
+  `probe.coreTemperature`.
 
 ## Parameter provenance (starting guesses, not brisket data)
 

@@ -78,7 +78,7 @@ private struct ProbeRow: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(Units.temperature(probe.virtualTemperatures?.coreTemperature, fahrenheit: useFahrenheit))
+            Text(Units.temperature(probe.coreTemperature, fahrenheit: useFahrenheit))
                 .font(.title3.monospacedDigit())
         }
     }

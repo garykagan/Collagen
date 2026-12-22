@@ -78,7 +78,8 @@ struct CookView: View {
 
     private var now: CookGraphCard.Now? {
         guard !session.hasEnded, let sample = session.latestSample, let s = session.summary else { return nil }
-        return CookGraphCard.Now(sample: sample, conversion: s.conversion, secondsToTarget: s.secondsToTarget)
+        return CookGraphCard.Now(sample: sample, conversion: s.conversion, secondsToTarget: s.secondsToTarget,
+                                 probeIsOut: s.probeIsOut, forecastWait: s.forecastWait)
     }
 
     @ViewBuilder private var endSection: some View {

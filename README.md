@@ -26,7 +26,11 @@ into the project file. Xcode also has to be recent enough for the phone's iOS
 version: Xcode 26.0 can't run on an iPhone with iOS 27.3.
 
 Bluetooth doesn't work in the Simulator, but Debug builds have an **Add
-simulated probe** button (random temperatures) for checking the UI.
+simulated probe** button. It plays a brisket that is steamed for 3 hours, smoked,
+wrapped after 4.5 hours (the probe comes out for 4 minutes), and then rested, at
+one minute of cooking per second. It reaches the default 50 %
+target after about 6 minutes. To play the cook again from the start, add another
+simulated probe. It only runs while the app is open.
 
 The model has its own tests that run without the app:
 
@@ -102,6 +106,12 @@ thermometer to see anything past the first screen.
   against 30–55 for holding temperatures. Those cooks are idealized, so
   expect worse from real ones. It can't foresee a change of cooker, wrapping,
   or the end of a stall.
+- **Taking the probe out:** to wrap the meat, for example. When T1–T4 all drop by
+  10 °C or more within a minute, the app takes it that the probe is out, and pauses.
+  It continues when the readings are stable again, and counts the time in between,
+  because the meat stayed hot. Put the probe back in the same place. After 30
+  minutes out, that time doesn't count. Don't put the probe in its charger: that
+  starts a new cook. The app doesn't notice a probe that is left lying in a hot cooker.
 - **Cuts:** pick the cut on the cook screen. Each has its own target, and its
   ratings only calibrate that target. **Cooks > Cuts and targets** edits targets
   and adds custom cuts, which start from an existing cut's target. The choice is

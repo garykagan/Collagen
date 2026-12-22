@@ -17,17 +17,13 @@ final class LiveActivityController {
     private var activity: Activity<CookActivityAttributes>?
     private var stateTask: Task<Void, Never>?
     private var latest: State?
-    private var lastSent: State?
-    private var lastSentAt = Date.distantPast
+    private var updates = LiveActivityUpdates()
     private var endingOnPurpose = false
 
     /// Off once the person swipes the activity away or turns it off in the app.
     private(set) var isEnabled: Bool
     /// Tells the cook, which remembers it.
     var onEnabledChange: (Bool) -> Void = { _ in }
-
-    private static let staleAfter: TimeInterval = 10 * 60
-    private static let heartbeat: TimeInterval = 5 * 60
 
     init(probeID: String, probeName: String, isEnabled: Bool) {
         self.isEnabled = isEnabled
@@ -70,7 +66,7 @@ final class LiveActivityController {
             start()
             return
         }
-        guard shouldSend(state) else { return }
+        guard updates.shouldSend(state.updateContent) else { return }
         send(state, to: activity)
     }
 
@@ -101,7 +97,7 @@ final class LiveActivityController {
         let content = latest.map { ActivityContent(state: $0, staleDate: nil) }
         Task { await activity.end(content, dismissalPolicy: .default) }
         self.activity = nil
-        lastSent = nil
+        updates = LiveActivityUpdates()
     }
 
     // MARK: - Private
@@ -128,37 +124,21 @@ final class LiveActivityController {
         do {
             let new = try Activity.request(
                 attributes: CookActivityAttributes(probeID: probeID, probeName: probeName),
-                content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(Self.staleAfter)),
+                content: ActivityContent(state: state, staleDate: Date().addingTimeInterval(LiveActivityUpdates.staleAfter)),
                 pushType: nil)
             activity = new
             endingOnPurpose = false
-            lastSent = state
-            lastSentAt = Date()
+            updates.sent(state.updateContent)
             observe(new)
         } catch {
             // Disabled in Settings, or too many activities. Try again next time.
         }
     }
 
-    private func shouldSend(_ s: State) -> Bool {
-        guard let last = lastSent else { return true }
-        if last.reached != s.reached || last.fahrenheit != s.fahrenheit || last.cutName != s.cutName || abs(last.target - s.target) > 0.0001 { return true }
-        if Int(last.conversion * 100) != Int(s.conversion * 100) { return true }
-        switch (last.doneBy, s.doneBy) {
-        // A far-off forecast wanders by minutes; only send moves that matter.
-        case let (a?, b?) where abs(a.timeIntervalSince(b)) > max(120, b.timeIntervalSinceNow * 0.05): return true
-        case (nil, .some), (.some, nil): return true
-        default: break
-        }
-        // Keep pushing the stale date forward so "Out of range" only shows when data stops.
-        return Date().timeIntervalSince(lastSentAt) > Self.heartbeat
-    }
-
     /// Without an alert when the target is reached: the notification does that.
     private func send(_ state: State, to activity: Activity<CookActivityAttributes>) {
-        lastSent = state
-        lastSentAt = Date()
-        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(Self.staleAfter))
+        updates.sent(state.updateContent)
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(LiveActivityUpdates.staleAfter))
         Task { await activity.update(content) }
     }
 
@@ -190,5 +170,11 @@ final class LiveActivityController {
         default:
             break
         }
+    }
+}
+
+private extension CookActivityAttributes.ContentState {
+    var updateContent: LiveActivityUpdates.Content {
+        .init(conversion: conversion, target: target, doneBy: doneBy, cutName: cutName, fahrenheit: fahrenheit)
     }
 }

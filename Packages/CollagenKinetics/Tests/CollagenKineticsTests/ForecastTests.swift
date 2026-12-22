@@ -5,59 +5,10 @@ import XCTest
 final class ForecastTests: XCTestCase {
     let p = KineticParameters.default
 
-    struct Phase {
-        var startHour: Double
-        var ambient: Double        // °C
-        var heatTransfer: Double   // W/(m²·K)
-        var hoursToDry: Double     // 0 = no evaporative cooling
-    }
+    typealias Phase = SimulatedCook.Phase
 
-    struct Noise: RandomNumberGenerator {
-        var state: UInt64
-        mutating func next() -> UInt64 {
-            state = state &* 6364136223846793005 &+ 1442695040888963407
-            return state ^ (state >> 31)
-        }
-    }
-
-    /// 1-D heat conduction from the surface of a slab to its centre, with pit
-    /// cycling, sensor noise and a surface held near wet-bulb until it dries.
-    /// T1 is the centre, T5 is just under the surface, T6–T8 read the cooker.
     func cook(thickness: Double, phases: [Phase], hours: Double) -> [ProbeSample] {
-        let nodes = 15, diffusivity = 1.35e-7, conductivity = 0.48
-        let dx = thickness / 2 / Double(nodes - 1)
-        let dt = min(20, 0.4 * dx * dx / diffusivity)
-        var rng = Noise(state: 42)
-        var meat = Array(repeating: 5.0, count: nodes)
-        var samples: [ProbeSample] = []
-        var t = 0.0, nextSample = 0.0
-        while t < hours * 3600 {
-            let phase = phases.last { $0.startHour * 3600 <= t }!
-            let ambient = phase.ambient + 4 * sin(2 * .pi * t / 1500)
-            var surface = min(ambient, 102)
-            if phase.hoursToDry > 0 {
-                let elapsed = t / 3600 - phase.startHour
-                let dry = 1 / (1 + exp(-(elapsed - phase.hoursToDry) / (phase.hoursToDry * 0.2)))
-                surface = 72 + (min(ambient, 100) - 72) * dry
-            }
-            if t >= nextSample {
-                var temps = [0, 0.22, 0.45, 0.7, 0.93].map { depth -> Double in
-                    let x = depth * Double(nodes - 1), i = Int(x)
-                    return meat[i] + (meat[i + 1] - meat[i]) * (x - Double(i)) + .random(in: -0.25...0.25, using: &rng)
-                }
-                temps += (0..<3).map { _ in ambient + .random(in: -1.5...1.5, using: &rng) }
-                samples.append(ProbeSample(time: t, temperatures: temps, inMeatSensors: [0, 1, 2, 3, 4]))
-                nextSample += 30
-            }
-            let a = diffusivity * dt / (dx * dx), biot = phase.heatTransfer * dx / conductivity
-            var next = meat
-            next[0] += 2 * a * (meat[1] - meat[0])
-            for i in 1..<(nodes - 1) { next[i] += a * (meat[i + 1] - 2 * meat[i] + meat[i - 1]) }
-            next[nodes - 1] = (next[nodes - 2] + biot * surface) / (1 + biot)
-            meat = next
-            t += dt
-        }
-        return samples
+        SimulatedCook(thickness: thickness, phases: phases, hours: hours, interval: 30).samples
     }
 
     /// Median |error| in minutes over the part of the cook with `range` hours left,

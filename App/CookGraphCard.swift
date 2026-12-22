@@ -15,6 +15,9 @@ struct CookGraphCard: View {
         let sample: ProbeSample
         let conversion: Double
         let secondsToTarget: TimeInterval?
+        let probeIsOut: Bool
+        /// Until there can be an estimate; 0 if that's not what it waits for.
+        let forecastWait: TimeInterval
     }
 
     let points: [GraphPoint]
@@ -165,12 +168,11 @@ struct CookGraphCard: View {
             return reachedAt.map { "Target reached at \(axis.label($0.hours))" } ?? "Target reached"
         }
         guard let now else { return "Ended at \(time), below the target" }
+        if now.probeIsOut { return "Paused until the thermometer is in the meat and the temperature is stable" }
         guard let eta = now.secondsToTarget else {
             // The forecast needs a few minutes of readings to see a trend.
-            let span = now.sample.time - (points.first?.time ?? now.sample.time)
-            let wait = CollagenIntegrator.forecastWarmUp - span
-            guard wait > 0 else { return "No estimate yet" }
-            return "Estimate in approximately \(Int((wait / 60).rounded(.up))) min"
+            guard now.forecastWait > 0 else { return "No estimate yet" }
+            return "Estimate in approximately \(Int((now.forecastWait / 60).rounded(.up))) min"
         }
         let estimate = "Done in approximately \(Units.estimate(eta))"
         // A clock time without a date is only clear within the next 12 hours.
