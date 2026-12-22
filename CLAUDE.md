@@ -44,7 +44,8 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   Live Activity's 8-hour iOS limit shouldn't trigger. The restart-notification
   path is only a fallback.
 - **Probe stays out of its charger** between steaming and smoking. Docking it
-  starts a new probe session, and `CookSession` resets on a new session.
+  starts a new probe session, and `CookSession` starts a new cook for it (the old
+  one is already saved).
   A possible follow-up is joining consecutive sessions into one cook.
 - **Cuts only differ in their target** (`CutProfile`), since k₉₀ and the target
   trade off exactly. Kinetics stay global. Ratings calibrate only their own cut.
@@ -59,7 +60,8 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   language mode, iOS 17. Each target's `Info.plist` is in its folder.
 - `Packages/CollagenKinetics`: pure Swift with no SDK dependency, and tested.
   - `KineticParameters`: k(T) = k₉₀·exp[−(Ea/R)(1/T − 1/T₉₀)].
-  - `CollagenIntegrator`: trapezoid-averaged rate, accumulated as equivalent
+  - `CollagenIntegrator`: trapezoid-averaged rate, in steps of at most a minute
+    (across a gap, the temperature follows a straight line), accumulated as equivalent
     seconds at 90 °C per sensor. Conversion = 1 − exp(−k₉₀·eq). ETA comes
     from `TemperatureTrend`, and so does `coreForecast`: the coldest in-meat
     temperature and the least conversion up to a given time, integrated the
@@ -71,12 +73,25 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     `CollagenIntegrator.forecastWarmUp` (5 min) of readings. `ForecastTests`
     backtests it against simulated cooks; it hasn't been checked on a real one.
   - `CutProfile`: the built-in cuts and their targets, plus custom ones.
+  - `CookTracker`: turns the probe's whole log into one cook (samples, integral,
+    graph points), appending or rebuilding. A cook is a window (`start`, `end`)
+    on the log, which is how ending and starting over work without docking.
+  - `LogDownload`: whether the log is all in. On connecting, the SDK gives the
+    newest reading first and the older ones after it, so a percentage worked out
+    before that is wrong. The app shows none, and sends no alerts, until then.
+  - `ActiveCook`: what's remembered per probe across restarts (session, window,
+    saved cook's ID, sent alerts). `CookAlerts` decides when to alert.
+  - `CookArchive`: the saved cooks' JSON files, and their CSV.
+  - `GraphPoint`: a sample with its % converted.
   - `Calibration`: suggests a cut's target from its rated cooks (tough / perfect /
     overdone). `CookRecord`s without a `cutID` predate cuts and count as brisket.
 - `App/`
-  - `CookSession`: reads `probe.temperatureLogs.last` and appends new points
-    incrementally. If older points were inserted, it rebuilds. Time = sequence
-    number × sample period. The probe has no clock, so `startDate` (time 0 as a
+  - `CookSession`: connects a probe's `temperatureLogs.last` to the package's
+    `CookTracker`, and sends the alerts, Live Activity updates and saves. Keep
+    logic that doesn't need the SDK in the package, where it has tests. It saves
+    the running cook every 5 min into the same `CookRecord` the person later
+    rates, so screens that edit a record must change only their own fields.
+    Time = sequence number × sample period. The probe has no clock, so `startDate` (time 0 as a
     clock time) is the earliest "now − newest sample time" seen; arrival is
     only ever late. Saved cooks keep it as `CookRecord.startDate`; older ones
     have nil and the graph falls back to elapsed time (`TimeAxis`). Day names
@@ -84,13 +99,17 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   - `LiveActivityController`: starts, updates, throttles and ends the activity,
     and handles the 8-hour end.
   - `AppModel`, `CookStore`: settings, cuts, and each probe's chosen
-    cut and name in UserDefaults, and saved cooks as JSON in Documents/Cooks.
+    cut, name and `ActiveCook` in UserDefaults, and saved cooks as JSON in
+    Documents/Cooks. `AppModel` resumes a running cook when its probe turns up.
     The probe can't store a name (only an ID 1–8 and a color code), so names
     are app-side, keyed by `uniqueIdentifier`.
+  - `BluetoothStatus`: its own `CBCentralManager`, only for the on/off and
+    permission state, which the SDK doesn't expose. The Simulator always reports
+    "unsupported".
   - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`, `CutsView`.
     `CookView` redraws every couple of seconds, and a redrawn open menu drops
     taps, so menus there go in an `Equatable` view like `CutMenu`.
-  - `CookGraphCard` (in `TemperatureChart.swift`): the headline and graph in
+  - `CookGraphCard`: the headline and graph in
     one card, Stocks-style. The big %, status line and temperatures show the
     latest reading, or the time under the finger while dragging. It redraws
     with every sample.

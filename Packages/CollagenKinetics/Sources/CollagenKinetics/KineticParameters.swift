@@ -39,6 +39,15 @@ public struct KineticParameters: Codable, Equatable, Sendable {
         self.referenceTemperature = referenceTemperature
     }
 
+    /// What the settings accept. Wide enough for any published value of the slow
+    /// dissolving step, narrow enough to catch a slip such as 875 for 87.5.
+    public static let activationEnergyLimits = 20_000.0...300_000.0
+    public static let referenceRateLimits = 0.01...2.0
+
+    public var isWithinLimits: Bool {
+        Self.activationEnergyLimits.contains(activationEnergy) && Self.referenceRateLimits.contains(referenceRatePerHour)
+    }
+
     public var referenceRatePerSecond: Double { referenceRatePerHour / 3600 }
 
     /// k(T) / k(T_ref). Dimensionless; does not depend on `referenceRatePerHour`.

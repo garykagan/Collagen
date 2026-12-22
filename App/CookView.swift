@@ -1,36 +1,44 @@
 import SwiftUI
-import Charts
 import CombustionBLE
 import CollagenKinetics
 
 struct CookView: View {
     @ObservedObject var session: CookSession
     @ObservedObject private var probe: Probe
+    @ObservedObject private var store: CookStore
+    @ObservedObject private var bluetooth: BluetoothStatus
     @EnvironmentObject private var model: AppModel
-    @AppStorage("useFahrenheit") private var useFahrenheit = true
+    @AppStorage(Units.fahrenheitKey) private var useFahrenheit = Units.regionUsesFahrenheit
     @State private var showEndCook = false
     @State private var showNewCut = false
 
-    init(session: CookSession) {
+    init(session: CookSession, store: CookStore, bluetooth: BluetoothStatus) {
         self.session = session
+        self.store = store
+        self.bluetooth = bluetooth
         _probe = ObservedObject(wrappedValue: session.probe)
     }
 
     var body: some View {
         List {
+            if let problem = bluetooth.problem, probe.connectionState != .connected {
+                BluetoothNotice(problem: problem)
+            }
+            if let problem = store.problem {
+                // Saving goes on in the background, so an alert could pop up at any time.
+                Label(problem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.red)
+            }
             cutSection
             graphCard
             probeSection
-            Section {
-                Button("End cook and rate it") { showEndCook = true }
-                    .disabled(session.summary == nil)
-            }
+            endSection
         }
         .navigationTitle(model.name(for: probe))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.resumeLiveActivity() }
         .sheet(isPresented: $showEndCook) {
-            EndCookView(session: session, store: model.store)
+            EndCookView(session: session)
         }
         .sheet(isPresented: $showNewCut) {
             NewCutView(base: session.cut) { model.choose($0.id, for: session) }
@@ -39,10 +47,15 @@ struct CookView: View {
 
     private var cutSection: some View {
         Section {
-            CutMenu(cuts: model.cuts, selectedID: session.cut.id,
-                    choose: { model.choose($0, for: session) },
-                    newCut: { showNewCut = true })
-                .equatable()
+            if session.hasEnded {
+                // Saved with its cut, which can still change in Cooks.
+                LabeledContent("Cut", value: session.cut.name)
+            } else {
+                CutMenu(cuts: model.cuts, selectedID: session.cut.id,
+                        choose: { model.choose($0, for: session) },
+                        newCut: { showNewCut = true })
+                    .equatable()
+            }
             if let s = session.summary {
                 EquivalentTimeRow(hours: s.equivalentHoursAtReference, parameters: model.parameters,
                                   fahrenheit: useFahrenheit)
@@ -55,7 +68,8 @@ struct CookView: View {
     private var graphCard: some View {
         Section {
             CookGraphCard(points: session.graphPoints, target: session.target,
-                          forecast: session.coreForecast, now: now, start: session.startDate,
+                          forecast: session.coreForecast, now: now,
+                          downloadPercent: session.downloadPercent, start: session.startDate,
                           fahrenheit: useFahrenheit)
         } footer: {
             Text("Touch and move along the graph to see the values at a time. The green area gets darker as the collagen converts. The dotted line and “Done in” use the temperature change during the last 20 minutes. After you move the meat, they are not reliable for approximately 20 minutes.")
@@ -63,8 +77,26 @@ struct CookView: View {
     }
 
     private var now: CookGraphCard.Now? {
-        guard let sample = session.latestSample, let s = session.summary else { return nil }
+        guard !session.hasEnded, let sample = session.latestSample, let s = session.summary else { return nil }
         return CookGraphCard.Now(sample: sample, conversion: s.conversion, secondsToTarget: s.secondsToTarget)
+    }
+
+    @ViewBuilder private var endSection: some View {
+        if session.hasEnded {
+            Section {
+                Button("Start a new cook") { session.startNewCook() }
+                Button("Continue this cook") { session.continueCook() }
+            } footer: {
+                Text("This cook has ended. It is saved in Cooks. A new cook also starts when you put the thermometer in its charger and remove it again.")
+            }
+        } else {
+            Section {
+                Button("End cook and rate it") { showEndCook = true }
+                    .disabled(session.latestSample == nil)
+            } footer: {
+                Text("The app saves the cook every 5 minutes, after the meat is warm.")
+            }
+        }
     }
 
     private var probeSection: some View {
@@ -93,9 +125,11 @@ struct CookView: View {
             Button(probe.maintainingConnection ? "Disconnect" : "Connect") {
                 probe.maintainingConnection ? probe.disconnect() : probe.connect()
             }
-            Toggle("Live Activity", isOn: Binding(
-                get: { session.liveActivityEnabled },
-                set: { session.setLiveActivity(enabled: $0) }))
+            if !session.hasEnded {
+                Toggle("Live Activity", isOn: Binding(
+                    get: { session.liveActivityEnabled },
+                    set: { session.setLiveActivity(enabled: $0) }))
+            }
         }
     }
 }
@@ -132,16 +166,18 @@ private struct CutMenu: View, Equatable {
 
 struct EndCookView: View {
     let session: CookSession
-    @ObservedObject var store: CookStore
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
-    @State private var doneness: Doneness? = nil
-    @State private var notes = ""
+    @State private var doneness: Doneness?
+    @State private var notes: String
+    @State private var saveFailed = false
 
-    init(session: CookSession, store: CookStore) {
+    init(session: CookSession) {
         self.session = session
-        self.store = store
-        _name = State(initialValue: session.cut.name + " " + Date().formatted(date: .abbreviated, time: .omitted))
+        let draft = session.draft
+        _name = State(initialValue: draft.name)
+        _doneness = State(initialValue: draft.doneness)
+        _notes = State(initialValue: draft.notes)
     }
 
     var body: some View {
@@ -168,11 +204,17 @@ struct EndCookView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.save(session.makeRecord(name: name, doneness: doneness, notes: notes))
-                        session.setLiveActivity(enabled: false)
-                        dismiss()
+                        if session.end(name: name, doneness: doneness, notes: notes) {
+                            dismiss()
+                        } else {
+                            saveFailed = true
+                        }
                     }
                 }
+            }
+            .alert("The cook is not saved", isPresented: $saveFailed) {
+            } message: {
+                Text("Make sure that your iPhone has free storage. Then try again. The cook continues until you save it.")
             }
         }
     }

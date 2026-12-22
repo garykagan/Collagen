@@ -1,6 +1,15 @@
 import Foundation
 
 enum Units {
+    /// Where the Fahrenheit/Celsius setting is stored, as true for Fahrenheit.
+    static let fahrenheitKey = "useFahrenheit"
+    /// The unit until the person picks one: what the iPhone's region uses.
+    static let regionUsesFahrenheit = UnitTemperature(forLocale: .current) == .fahrenheit
+    /// The setting, outside a view.
+    static var usesFahrenheit: Bool {
+        UserDefaults.standard.object(forKey: fahrenheitKey) as? Bool ?? regionUsesFahrenheit
+    }
+
     static func temperature(_ celsius: Double?, fahrenheit: Bool) -> String {
         guard let c = celsius else { return "—" }
         return fahrenheit ? String(format: "%.0f °F", c * 9 / 5 + 32) : String(format: "%.1f °C", c)

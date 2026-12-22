@@ -97,6 +97,22 @@ final class CollagenKineticsTests: XCTestCase {
         XCTAssertEqual(integ.bridgedGapSeconds, 3600)
     }
 
+    func testGapFollowsAStraightLineOfTemperature() {
+        // Averaging only the ends of a long warm-up counts it more than twice.
+        func warmUp(every step: Double) -> Double {
+            var integ = CollagenIntegrator(parameters: p)
+            integ.add(contentsOf: samples(hours: 2, step: step) { t in Array(repeating: 25 + 60 * t / 7200, count: 8) })
+            return integ.equivalentSeconds[0]
+        }
+        XCTAssertEqual(warmUp(every: 7200), warmUp(every: 5), accuracy: warmUp(every: 5) * 0.001)
+    }
+
+    func testParameterLimits() {
+        XCTAssertTrue(p.isWithinLimits)
+        XCTAssertFalse(KineticParameters(activationEnergy: 875_000, referenceRatePerHour: 0.17, referenceTemperature: 90).isWithinLimits)
+        XCTAssertFalse(KineticParameters(activationEnergy: 75_000, referenceRatePerHour: 0, referenceTemperature: 90).isWithinLimits)
+    }
+
     func testCalibrationUsesMedianOfPerfectCooks() {
         func cook(hoursAt90: Double, _ d: Doneness) -> CookRecord {
             CookRecord(date: .now, name: "", samples: [

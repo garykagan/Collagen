@@ -54,8 +54,8 @@ public struct TemperatureForecastPoint: Equatable, Sendable {
 
 /// Integrates first-order Arrhenius kinetics separately at each probe sensor.
 ///
-/// Per step the rate is averaged between the two samples (trapezoid rule) and
-/// the result is accumulated as equivalent seconds at the reference temperature.
+/// Per step the rate is averaged between the two samples (trapezoid rule, in
+/// steps of at most a minute along a straight line between them) and the result is accumulated as equivalent seconds at the reference temperature.
 /// Conversion is then 1 − exp(−k_ref · equivalent seconds), which is exact for
 /// first-order kinetics given that average rate.
 public struct CollagenIntegrator: Sendable {
@@ -65,6 +65,8 @@ public struct CollagenIntegrator: Sendable {
     /// Total time inside gaps longer than `maximumGap`, bridged by straight-line interpolation.
     public private(set) var bridgedGapSeconds: TimeInterval = 0
     public var maximumGap: TimeInterval = 15 * 60
+    /// Samples further apart than this are integrated in several steps.
+    private static let longestStep: TimeInterval = 60
     /// Samples for fitting the trend. May hold some older than the window.
     private var recent: [ProbeSample] = []
 
@@ -86,10 +88,20 @@ public struct CollagenIntegrator: Sendable {
         if dt > maximumGap { bridgedGapSeconds += dt }
 
         let count = min(equivalentSeconds.count, sample.temperatures.count, previous.temperatures.count)
+        // Across a gap the temperature is taken to change in a straight line. The
+        // rate doesn't: it grows exponentially, so averaging only the two ends
+        // would count a long warm-up several times over.
+        let steps = min(max(Int((dt / Self.longestStep).rounded(.up)), 1), 10_000)
         for i in 0..<count {
-            let r0 = parameters.relativeRate(atCelsius: previous.temperatures[i])
-            let r1 = parameters.relativeRate(atCelsius: sample.temperatures[i])
-            equivalentSeconds[i] += 0.5 * (r0 + r1) * dt
+            let t0 = previous.temperatures[i], t1 = sample.temperatures[i]
+            var rate = parameters.relativeRate(atCelsius: t0)
+            var sum = 0.0
+            for n in 1...steps {
+                let next = parameters.relativeRate(atCelsius: t0 + (t1 - t0) * Double(n) / Double(steps))
+                sum += 0.5 * (rate + next)
+                rate = next
+            }
+            equivalentSeconds[i] += sum * dt / Double(steps)
         }
         lastSample = sample
         recent.append(sample)

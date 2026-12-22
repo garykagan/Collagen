@@ -68,7 +68,19 @@ thermometer to see anything past the first screen.
 - **Data:** the app reads the SDK's per-session temperature log, not live
   readings. Each point has a sequence number, so time = sequence × sample
   period. When the phone gets back in range, `connect()` downloads the missed
-  points and the integral is rebuilt with no gaps.
+  points and the integral is rebuilt with no gaps. Until they're in, the card
+  shows the download instead of a percentage, and there are no alerts, because
+  the hours in between are missing. If some readings never arrive, the
+  temperature is taken to change in a straight line across the gap.
+- **Starting and ending a cook:** a cook starts with the first reading after the
+  probe leaves its charger. **End cook and rate it** stops the counting, the
+  alerts and the Live Activity. After that, **Start a new cook** starts from zero
+  without docking the probe, and **Continue this cook** undoes the end.
+- **Saving:** once the coldest sensor in the meat has reached 40 °C, the app
+  saves the running cook every 5 minutes and when it goes to the background, so
+  docking the probe or closing the app doesn't lose it. It shows as "In
+  progress" in Cooks. After a restart, the app carries on with a running cook
+  as soon as it finds the probe.
 - **Which sensors count:** T1 (the tip) through the virtual surface sensor,
   which Combustion picks as the outermost sensor still in the meat. The cook
   screen's Thermometer section shows them as "In the meat: T1–T4", to check the
@@ -114,8 +126,8 @@ thermometer to see anything past the first screen.
   phone has. On a cook that crosses midnight, times also say their day ("11:30 PM
   yesterday"), and the weekday shows under the first tick of each new day. Cooks saved by earlier builds have no start time, so they show
   hours and minutes since the probe left its charger instead.
-- **Alerts:** a local notification at about 30 minutes out, and another at the
-  target. Background Bluetooth is on, so these work with the phone locked
+- **Alerts:** a local notification at 30 minutes or less to go, and another at
+  the target, each once per cook. Background Bluetooth is on, so these work with the phone locked
   while it's in range of the probe.
 - **Live Activity:** the `CollagenWidgets` extension shows a small copy of the cook
   card on the Lock Screen and in the expanded Dynamic Island: the percent
@@ -125,9 +137,8 @@ thermometer to see anything past the first screen.
   within 12 hours, and as an approximate time when it's further off. It starts when you open a cook and
   updates whenever the percent ticks over, the finish time moves by more than 2 min
   (or 5 % of the time left, if that's more), or
-  every 5 min. If no data arrives for 10 min it shows "Out of range". Reaching
-  the target lights up the Dynamic Island with an alert. Turn it off per cook
-  with the toggle on the cook screen. Saving the cook ends it.
+  every 5 min. If no data arrives for 10 min it shows "Out of range". Turn it
+  off per cook with the toggle on the cook screen. Ending the cook ends it.
 - **The 8-hour limit:** iOS ends any Live Activity after 8 hours, and only a
   foreground app can start a new one. When that happens mid-cook, the app
   posts a notification. Tap it to open the app, which starts a fresh Live

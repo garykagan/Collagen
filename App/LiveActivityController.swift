@@ -12,7 +12,7 @@ final class LiveActivityController {
     typealias State = CookActivityAttributes.ContentState
 
     private let probeID: String
-    /// For the alert. A started activity keeps the name it started with.
+    /// For the next activity. A started one keeps the name it started with.
     var probeName: String
     private var activity: Activity<CookActivityAttributes>?
     private var stateTask: Task<Void, Never>?
@@ -22,16 +22,21 @@ final class LiveActivityController {
     private var endingOnPurpose = false
 
     /// Off once the person swipes the activity away or turns it off in the app.
-    private(set) var isEnabled = true
+    private(set) var isEnabled: Bool
+    /// Tells the cook, which remembers it.
+    var onEnabledChange: (Bool) -> Void = { _ in }
 
     private static let staleAfter: TimeInterval = 10 * 60
     private static let heartbeat: TimeInterval = 5 * 60
 
-    init(probeID: String, probeName: String) {
+    init(probeID: String, probeName: String, isEnabled: Bool) {
+        self.isEnabled = isEnabled
         self.probeID = probeID
         self.probeName = probeName
         // Adopt an activity left running from before the app was relaunched.
-        if let existing = Activity<CookActivityAttributes>.activities.first(where: { $0.attributes.probeID == probeID }) {
+        if let existing = Activity<CookActivityAttributes>.activities.first(where: {
+            $0.attributes.probeID == probeID && ($0.activityState == .active || $0.activityState == .stale)
+        }) {
             activity = existing
             observe(existing)
         }
@@ -46,7 +51,7 @@ final class LiveActivityController {
             TemperatureChart.values(for: $0, mode: .overview)
         } ?? [])
         // The same points as the card's graph, so the times match.
-        let reachedAt = TemperatureChart.thinned(points).first { $0.conversion >= s.target }
+        let reachedAt = GraphPoint.thinned(points).first { $0.conversion >= s.target }
         let state = State(conversion: s.conversion,
                           target: s.target,
                           doneBy: s.secondsToTarget.map { Date().addingTimeInterval($0) },
@@ -66,8 +71,7 @@ final class LiveActivityController {
             return
         }
         guard shouldSend(state) else { return }
-        let justReached = lastSent.map { !$0.reached && state.reached } ?? false
-        send(state, to: activity, alert: justReached)
+        send(state, to: activity)
     }
 
     /// Call when the app comes to the foreground.
@@ -78,7 +82,16 @@ final class LiveActivityController {
 
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
+        onEnabledChange(enabled)
         enabled ? start() : end()
+    }
+
+    /// A new cook: turning the last one's activity off doesn't count for it. One
+    /// that is still running carries on with the new cook, because the app may
+    /// be in the background, where it can't start another.
+    func reset() {
+        isEnabled = true
+        latest = nil
     }
 
     /// Ends the activity, leaving the final numbers on the Lock Screen for a while.
@@ -141,21 +154,12 @@ final class LiveActivityController {
         return Date().timeIntervalSince(lastSentAt) > Self.heartbeat
     }
 
-    private func send(_ state: State, to activity: Activity<CookActivityAttributes>, alert: Bool) {
+    /// Without an alert when the target is reached: the notification does that.
+    private func send(_ state: State, to activity: Activity<CookActivityAttributes>) {
         lastSent = state
         lastSentAt = Date()
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(Self.staleAfter))
-        let name = probeName
-        Task {
-            if alert {
-                await activity.update(content, alertConfiguration: AlertConfiguration(
-                    title: "Collagen target reached",
-                    body: "\(name)",
-                    sound: .default))
-            } else {
-                await activity.update(content)
-            }
-        }
+        Task { await activity.update(content) }
     }
 
     private func observe(_ activity: Activity<CookActivityAttributes>) {
@@ -175,6 +179,7 @@ final class LiveActivityController {
             // Swiped away: respect that for the rest of this cook.
             isEnabled = false
             activity = nil
+            onEnabledChange(false)
         case .ended:
             activity = nil
             if !endingOnPurpose, !(latest?.reached ?? false) {

@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import CombustionBLE
 import CollagenKinetics
 
@@ -32,10 +33,17 @@ final class AppModel: ObservableObject {
         didSet { UserDefaults.standard.set(probeNames, forKey: "nameByProbe") }
     }
 
+    /// Each probe's latest cook, so a restart carries on where the app left off.
+    private var activeCooks: [String: ActiveCook] {
+        didSet { Self.save(activeCooks, key: "cookByProbe") }
+    }
+
     let store = CookStore()
+    let bluetooth = BluetoothStatus()
 
     // Not @Published: sessions are created lazily while views are being built.
     private var sessions: [String: CookSession] = [:]
+    private var deviceSubscription: AnyCancellable?
 
     init() {
         parameters = Self.load(KineticParameters.self, key: "parameters") ?? .default
@@ -47,19 +55,44 @@ final class AppModel: ObservableObject {
         cuts = CutProfile.merged(saved: saved)
         cutIDs = UserDefaults.standard.dictionary(forKey: "cutByProbe") as? [String: String] ?? [:]
         probeNames = UserDefaults.standard.dictionary(forKey: "nameByProbe") as? [String: String] ?? [:]
+        activeCooks = Self.load([String: ActiveCook].self, key: "cookByProbe") ?? [:]
         DeviceManager.shared.initBluetooth()
+        // A cook that was running when the app closed carries on as soon as its
+        // probe turns up, without the person opening its screen.
+        deviceSubscription = DeviceManager.shared.$devices
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.resumeCooks() }
+    }
+
+    private func resumeCooks() {
+        for probe in DeviceManager.shared.getProbes()
+        where sessions[probe.uniqueIdentifier] == nil && activeCooks[probe.uniqueIdentifier]?.shouldResume() == true {
+            _ = session(for: probe)
+        }
     }
 
     func session(for probe: Probe) -> CookSession {
         if let existing = sessions[probe.uniqueIdentifier] { return existing }
-        let session = CookSession(probe: probe, parameters: parameters,
-                                  cut: cut(cutIDs[probe.uniqueIdentifier]), name: name(for: probe))
-        sessions[probe.uniqueIdentifier] = session
+        let id = probe.uniqueIdentifier
+        let session = CookSession(probe: probe, parameters: parameters, cut: cut(cutIDs[id]), name: name(for: probe),
+                                  cook: activeCooks[id], store: store,
+                                  remember: { [weak self] in self?.activeCooks[id] = $0 })
+        sessions[id] = session
         return session
     }
 
     func appBecameActive() {
         for session in sessions.values { session.resumeLiveActivity() }
+    }
+
+    /// iOS can close the app at any time once it's in the background.
+    func appLeftForeground() {
+        for session in sessions.values { session.save(now: true) }
+    }
+
+    /// Whether a saved cook is still running.
+    func isRunning(_ record: CookRecord) -> Bool {
+        sessions.values.contains { $0.recordID == record.id && !$0.hasEnded }
     }
 
     // MARK: - Probe names
@@ -129,43 +162,5 @@ final class AppModel: ObservableObject {
 
     private static func load<T: Decodable>(_ type: T.Type, key: String) -> T? {
         UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
-    }
-}
-
-/// Saved cooks, one JSON file each in Documents/Cooks.
-@MainActor
-final class CookStore: ObservableObject {
-    @Published private(set) var records: [CookRecord] = []
-    private let directory: URL
-
-    init() {
-        directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Cooks", isDirectory: true)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        load()
-    }
-
-    func load() {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        records = files
-            .filter { $0.pathExtension == "json" }
-            .compactMap { url in (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(CookRecord.self, from: $0) } }
-            .sorted { $0.date > $1.date }
-    }
-
-    func save(_ record: CookRecord) {
-        if let data = try? JSONEncoder().encode(record) {
-            try? data.write(to: url(for: record), options: .atomic)
-        }
-        load()
-    }
-
-    func delete(_ record: CookRecord) {
-        try? FileManager.default.removeItem(at: url(for: record))
-        load()
-    }
-
-    private func url(for record: CookRecord) -> URL {
-        directory.appendingPathComponent("\(record.id.uuidString).json")
     }
 }

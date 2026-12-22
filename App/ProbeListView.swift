@@ -3,6 +3,7 @@ import CombustionBLE
 
 struct ProbeListView: View {
     @EnvironmentObject private var model: AppModel
+    @ObservedObject var bluetooth: BluetoothStatus
     @ObservedObject private var deviceManager = DeviceManager.shared
     @State private var showSettings = false
     @State private var showCooks = false
@@ -16,7 +17,9 @@ struct ProbeListView: View {
     var body: some View {
         NavigationStack {
             List {
-                if probes.isEmpty {
+                if let problem = bluetooth.problem {
+                    BluetoothNotice(problem: problem)
+                } else if probes.isEmpty {
                     ContentUnavailableView {
                         Label("Looking for your thermometer", systemImage: "thermometer.medium")
                     } description: {
@@ -25,16 +28,18 @@ struct ProbeListView: View {
                         ProgressView()
                     }
                 }
-                ForEach(probes, id: \.uniqueIdentifier) { probe in
-                    NavigationLink(value: probe.uniqueIdentifier) {
-                        ProbeRow(probe: probe)
+                Section {
+                    ForEach(probes, id: \.uniqueIdentifier) { probe in
+                        NavigationLink(value: probe.uniqueIdentifier) {
+                            ProbeRow(probe: probe)
+                        }
                     }
                 }
             }
             .navigationTitle("Collagen")
             .navigationDestination(for: String.self) { id in
                 if let probe = probes.first(where: { $0.uniqueIdentifier == id }) {
-                    CookView(session: model.session(for: probe))
+                    CookView(session: model.session(for: probe), store: model.store, bluetooth: model.bluetooth)
                 } else {
                     ContentUnavailableView("Thermometer not found", systemImage: "wifi.slash")
                 }
@@ -61,7 +66,7 @@ struct ProbeListView: View {
 private struct ProbeRow: View {
     @ObservedObject var probe: Probe
     @EnvironmentObject private var model: AppModel
-    @AppStorage("useFahrenheit") private var useFahrenheit = true
+    @AppStorage(Units.fahrenheitKey) private var useFahrenheit = Units.regionUsesFahrenheit
 
     var body: some View {
         HStack {

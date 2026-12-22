@@ -4,7 +4,7 @@ import CollagenKinetics
 struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("useFahrenheit") private var useFahrenheit = true
+    @AppStorage(Units.fahrenheitKey) private var useFahrenheit = Units.regionUsesFahrenheit
 
     @State private var activationEnergyKJ = 75.0
     @State private var rateAt90 = 0.17
@@ -23,6 +23,9 @@ struct SettingsView: View {
                     }
                     LabeledContent("Activation energy") {
                         ValueField(value: $activationEnergyKJ, fractionDigits: 1, unit: "kJ/mol")
+                    }
+                    if !entered.isWithinLimits {
+                        Text(limits).foregroundStyle(.red)
                     }
                     Button("Restore defaults") {
                         load(KineticParameters.default)
@@ -49,17 +52,25 @@ struct SettingsView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Apply") {
-                        if activationEnergyKJ > 0, rateAt90 > 0 {
-                            model.parameters = KineticParameters(activationEnergy: activationEnergyKJ * 1000,
-                                                                 referenceRatePerHour: rateAt90,
-                                                                 referenceTemperature: 90)
-                        }
+                        model.parameters = entered
                         dismiss()
                     }
+                    .disabled(!entered.isWithinLimits)
                 }
             }
             .onAppear { load(model.parameters) }
         }
+    }
+
+    private var entered: KineticParameters {
+        KineticParameters(activationEnergy: activationEnergyKJ * 1000, referenceRatePerHour: rateAt90, referenceTemperature: 90)
+    }
+
+    /// "Use 0.01 to 2 for the rate, and 20 to 300 for the activation energy."
+    private var limits: String {
+        let rate = KineticParameters.referenceRateLimits, energy = KineticParameters.activationEnergyLimits
+        return "Use \(rate.lowerBound.formatted()) to \(rate.upperBound.formatted()) for the rate, and "
+            + "\((energy.lowerBound / 1000).formatted()) to \((energy.upperBound / 1000).formatted()) for the activation energy."
     }
 
     private func load(_ p: KineticParameters) {

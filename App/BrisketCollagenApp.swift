@@ -9,12 +9,13 @@ struct BrisketCollagenApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ProbeListView()
+            ProbeListView(bluetooth: model.bluetooth)
                 .environmentObject(model)
         }
         .onChange(of: scenePhase) { _, phase in
             // Only a foreground app can start a Live Activity, e.g. after the 8-hour limit.
             if phase == .active { model.appBecameActive() }
+            if phase == .background { model.appLeftForeground() }
         }
     }
 }

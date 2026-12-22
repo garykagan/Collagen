@@ -3,16 +3,24 @@ import Combine
 import CombustionBLE
 import CollagenKinetics
 
-/// Feeds one probe's temperature log into the collagen model.
+/// Follows the cook on one probe: feeds its temperature log into the collagen
+/// model, alerts, updates the Live Activity, and saves the cook as it goes.
 ///
 /// Reads the SDK's per-session log rather than live readings: every point has a
 /// sequence number, and time = sequence × sample period, so the integral is
 /// exact in time and fills itself back in after the phone loses the probe.
+///
+/// The parts that don't need the SDK are in the CollagenKinetics package, with
+/// tests: `CookTracker`, `LogDownload`, `CookAlerts` and `ActiveCook`.
 @MainActor
 final class CookSession: ObservableObject {
     let probe: Probe
     let liveActivity: LiveActivityController
+    private let store: CookStore
+    private let remember: (ActiveCook) -> Void
 
+    /// nil until there are readings, and while older ones download: until then
+    /// the hours in between are missing.
     @Published private(set) var summary: CollagenSummary?
     @Published private(set) var inMeatSensors: Set<Int> = []
     @Published private(set) var latestSample: ProbeSample?
@@ -22,38 +30,54 @@ final class CookSession: ObservableObject {
     /// Worked out once a minute, when a graph point is added.
     @Published private(set) var coreForecast: [TemperatureForecastPoint] = []
     @Published private(set) var bridgedGapMinutes: Double = 0
+    /// How much of the probe's log is in, while it downloads. nil once it's complete.
+    @Published private(set) var downloadPercent: Int?
     /// The clock time of sample time 0, so the card can show clock times.
     /// The probe only counts samples, so this is worked out from when they
     /// arrive: the newest sample is about now. Arrival can only be late, so the
     /// earliest result is the best one.
     @Published private(set) var startDate: Date?
+    @Published private(set) var hasEnded = false
 
     @Published private(set) var cut: CutProfile
     /// The probe's name in this app, for notifications and the Live Activity.
     private(set) var name: String
     var target: Double { cut.target }
 
-    private(set) var parameters: KineticParameters
-    private var integrator: CollagenIntegrator
-    private var samples: [ProbeSample] = []
-    private var sessionID: UInt32?
-    private var processedCount = 0
-    private var processedLastSequence: UInt32?
-    private var notifiedDone = false
-    private var notifiedSoon = false
+    /// nil until the probe's session is known.
+    private var cook: ActiveCook? {
+        didSet {
+            guard let cook, cook != oldValue else { return }
+            remember(cook)
+            if hasEnded != cook.hasEnded { hasEnded = cook.hasEnded }
+        }
+    }
+    private var tracker: CookTracker
+    private var download = LogDownload()
+    private var graphPointsChanged = false
+    private var lastSave = Date.distantPast
     private var subscriptions = Set<AnyCancellable>()
 
-    private static let historySpacing: TimeInterval = 60
-    private static let soonThreshold: TimeInterval = 30 * 60
     private static let forecastHorizon: TimeInterval = 12 * 3600
+    private static let saveInterval: TimeInterval = 5 * 60
 
-    init(probe: Probe, parameters: KineticParameters, cut: CutProfile, name: String) {
+    /// `cook` is what the app remembers about this probe, and `remember` keeps it.
+    init(probe: Probe, parameters: KineticParameters, cut: CutProfile, name: String,
+         cook: ActiveCook?, store: CookStore, remember: @escaping (ActiveCook) -> Void) {
         self.probe = probe
         self.name = name
-        self.parameters = parameters
         self.cut = cut
-        self.integrator = CollagenIntegrator(parameters: parameters)
-        self.liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: name)
+        self.cook = cook
+        self.store = store
+        self.remember = remember
+        hasEnded = cook?.hasEnded ?? false
+        tracker = CookTracker(parameters: parameters, start: cook?.start ?? 0, end: cook?.end)
+        liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: name,
+                                              isEnabled: !(cook?.hidesLiveActivity ?? false))
+        liveActivity.onEnabledChange = { [weak self] enabled in
+            self?.objectWillChange.send()
+            self?.cook?.hidesLiveActivity = !enabled
+        }
 
         // connect() keeps reconnecting and downloads the probe's stored log.
         probe.connect()
@@ -74,9 +98,12 @@ final class CookSession: ObservableObject {
         refresh()
     }
 
+    // MARK: - Changes by the person
+
     func update(parameters: KineticParameters) {
-        self.parameters = parameters
-        quietly { rebuild() }
+        tracker.set(parameters: parameters)
+        graphPointsChanged = true
+        quietly { publish() }
     }
 
     func update(name: String) {
@@ -91,87 +118,92 @@ final class CookSession: ObservableObject {
         quietly { publish() }
     }
 
-    /// The person just changed a setting and can see the result, so don't alert
-    /// for it. A target that moved out of reach again can alert later.
+    /// The person just changed a setting and can see the result, so don't alert for it.
     private func quietly(_ change: () -> Void) {
-        notifiedDone = true
-        notifiedSoon = true
+        alertsPaused = true
         change()
-        notifiedDone = summary?.reachedTarget ?? false
-        notifiedSoon = notifiedDone || (summary?.secondsToTarget.map { $0 < Self.soonThreshold } ?? false)
+        alertsPaused = false
+        if let summary { cook?.alerts.settle(summary) }
+    }
+
+    private var alertsPaused = false
+
+    // MARK: - Start and end
+
+    /// The saved cook this one is kept in.
+    var recordID: UUID? { cook?.recordID }
+
+    /// Stops counting and saves the cook with its rating. Returns false, and
+    /// carries on, if it can't be saved.
+    func end(name: String, doneness: Doneness?, notes: String) -> Bool {
+        guard var ended = cook, let newest = tracker.newestTime else { return false }
+        var record = currentRecord(for: ended)
+        record.name = name
+        record.doneness = doneness
+        record.notes = notes
+        guard store.save(record) else { return false }
+
+        ended.end = newest
+        ended.wasSaved = true
+        cook = ended
+        tracker.setWindow(start: ended.start, end: newest)
+        graphPointsChanged = true
+        publish()
+        liveActivity.end()
+        return true
+    }
+
+    /// Undoes `end`. What came in since then counts too.
+    func continueCook() {
+        guard let start = cook?.start else { return }
+        cook?.end = nil
+        tracker.setWindow(start: start, end: nil)
+        graphPointsChanged = true
+        quietly { publish() }
+        liveActivity.resume()
+    }
+
+    /// The next cook, on a probe that hasn't been in its charger since the last one.
+    func startNewCook() {
+        guard let old = cook, let newest = tracker.newestTime else { return }
+        begin(ActiveCook(sessionID: old.sessionID, start: newest))
+        publish()
+        liveActivity.resume()
+    }
+
+    private func begin(_ new: ActiveCook) {
+        cook = new
+        tracker.setWindow(start: new.start, end: nil)
+        graphPointsChanged = true
+        lastSave = .distantPast
+        liveActivity.reset()
     }
 
     // MARK: - Ingest
 
     func refresh() {
         guard let log = probe.temperatureLogs.last else { return }
-        let period = Double(log.sessionInformation.samplePeriod) / 1000
 
-        if log.id != sessionID {
-            sessionID = log.id
+        if log.id != cook?.sessionID {
+            // The probe was in its charger, so this is a new cook. Keep the old one.
+            save(now: true)
             startDate = nil
-            notifiedDone = false
-            notifiedSoon = false
-            samples = log.dataPoints.map { Self.sample(from: $0, period: period) }
-            processedCount = samples.count
-            processedLastSequence = log.dataPoints.last?.sequenceNum
-            rebuild()
-            return
+            download = LogDownload()
+            tracker = CookTracker(parameters: tracker.parameters)
+            begin(ActiveCook(sessionID: log.id))
         }
 
-        let points = log.dataPoints
-        guard points.count != processedCount || points.last?.sequenceNum != processedLastSequence else { return }
-
-        // Points are kept sorted by sequence number. If the point at our old end
-        // is unchanged, nothing was inserted before it and we can just append.
-        let appendOnly = processedCount > 0
-            && points.count > processedCount
-            && points[processedCount - 1].sequenceNum == processedLastSequence
-
-        let newSamples = points[(appendOnly ? processedCount : 0)...].map { Self.sample(from: $0, period: period) }
-        processedCount = points.count
-        processedLastSequence = points.last?.sequenceNum
-
-        if appendOnly {
-            samples.append(contentsOf: newSamples)
-            for s in newSamples { ingest(s) }
-            publish()
-        } else {
-            samples = newSamples
-            rebuild()
+        let period = Double(log.sessionInformation.samplePeriod) / 1000
+        let points = tracker.graphPoints.count
+        let changed = tracker.update(points: log.dataPoints, sequence: \.sequenceNum) { Self.sample(from: $0, period: period) }
+        let before = download
+        if let newest = tracker.newestTime {
+            download.update(percent: probe.percentOfLogsSynced, newestTime: newest)
         }
-    }
-
-    private func rebuild() {
-        integrator = CollagenIntegrator(parameters: parameters)
-        graphPoints = []
-        coreForecast = []
-        for s in samples { ingest(s) }
+        guard changed || download != before else { return }
+        if tracker.graphPoints.count != points || download != before { graphPointsChanged = true }
         publish()
-    }
-
-    private func ingest(_ s: ProbeSample) {
-        integrator.add(s)
-        if graphPoints.last.map({ s.time - $0.time >= Self.historySpacing }) ?? true {
-            graphPoints.append(GraphPoint(sample: s, conversion: integrator.limitingConversion ?? 0))
-            graphPointsChanged = true
-        }
-    }
-
-    private var graphPointsChanged = false
-
-    /// About 100 points from now to the estimated done time. Empty when the
-    /// target is reached, or when there is no estimate or it's too far off to
-    /// mean much: drawn to scale, it would squeeze the cook so far into a sliver.
-    private func updateCoreForecast() {
-        guard graphPointsChanged else { return }
-        graphPointsChanged = false
-        guard let s = summary, !s.reachedTarget, let eta = s.secondsToTarget,
-              eta > 0, eta <= Self.forecastHorizon else {
-            coreForecast = []
-            return
-        }
-        coreForecast = integrator.coreForecast(for: eta, step: max(60, eta / 100))
+        save()
     }
 
     private static func sample(from point: LoggedProbeDataPoint, period: TimeInterval) -> ProbeSample {
@@ -186,18 +218,55 @@ final class CookSession: ObservableObject {
     // MARK: - Output
 
     private func publish() {
-        summary = integrator.summary(target: target)
+        let last = tracker.integrator.lastSample
+        downloadPercent = last == nil ? nil : download.percent
+        summary = download.percent == nil ? tracker.integrator.summary(target: target) : nil
+        if graphPoints.count != tracker.graphPoints.count || graphPointsChanged { graphPoints = tracker.graphPoints }
+        if hasEnded, let last, let lastPoint = graphPoints.last, lastPoint.time < last.time {
+            // The ended cook's card shows its last point, so that has to be the end.
+            graphPoints.append(GraphPoint(sample: last, conversion: tracker.integrator.limitingConversion ?? 0))
+        }
         updateCoreForecast()
-        inMeatSensors = Set(integrator.lastSample?.inMeatSensors ?? [])
-        latestSample = integrator.lastSample
-        if let last = integrator.lastSample {
-            let start = Date().addingTimeInterval(-last.time)
+        inMeatSensors = Set(last?.inMeatSensors ?? [])
+        latestSample = last
+        if let newest = tracker.newestTime {
+            let start = Date().addingTimeInterval(-newest)
             if startDate.map({ start < $0 }) ?? true { startDate = start }
         }
-        bridgedGapMinutes = integrator.bridgedGapSeconds / 60
-        notifyIfNeeded()
-        liveActivity.update(with: summary, sample: integrator.lastSample, points: graphPoints, forecast: coreForecast,
-                            startDate: startDate, cutName: cut.name, fahrenheit: UserDefaults.standard.object(forKey: "useFahrenheit") as? Bool ?? true)
+        bridgedGapMinutes = tracker.integrator.bridgedGapSeconds / 60
+
+        guard !hasEnded, let summary else { return }
+        if !alertsPaused, let alert = cook?.alerts.check(summary) { send(alert) }
+        liveActivity.update(with: summary, sample: last, points: graphPoints, forecast: coreForecast,
+                            startDate: startDate, cutName: cut.name, fahrenheit: Units.usesFahrenheit)
+    }
+
+    /// About 100 points from now to the estimated done time. Empty when the
+    /// target is reached, or when there is no estimate or it's too far off to
+    /// mean much: drawn to scale, it would squeeze the cook so far into a sliver.
+    private func updateCoreForecast() {
+        guard graphPointsChanged else { return }
+        graphPointsChanged = false
+        guard !hasEnded, let s = summary, !s.reachedTarget, let eta = s.secondsToTarget,
+              eta > 0, eta <= Self.forecastHorizon else {
+            coreForecast = []
+            return
+        }
+        coreForecast = tracker.integrator.coreForecast(for: eta, step: max(60, eta / 100))
+    }
+
+    private func send(_ alert: CookAlert) {
+        let name = "\(cut.name), \(self.name)"
+        switch alert {
+        case .done(let conversion):
+            Notifier.post(id: "done-\(probe.uniqueIdentifier)",
+                          title: "Collagen target reached",
+                          body: "\(name): \(Units.percent(conversion)) converted at the coldest sensor.")
+        case .soon(let seconds):
+            Notifier.post(id: "soon-\(probe.uniqueIdentifier)",
+                          title: "Done in approximately \(Units.estimate(seconds))",
+                          body: "\(name) is near the collagen target.")
+        }
     }
 
     // MARK: - Live Activity
@@ -205,40 +274,66 @@ final class CookSession: ObservableObject {
     var liveActivityEnabled: Bool { liveActivity.isEnabled }
 
     func setLiveActivity(enabled: Bool) {
-        objectWillChange.send()
         liveActivity.setEnabled(enabled)
         if enabled { publish() }
     }
 
     func resumeLiveActivity() {
+        guard !hasEnded else { return }
         liveActivity.resume()
     }
 
-    private func notifyIfNeeded() {
-        guard let s = summary else { return }
-        let name = "\(cut.name), \(self.name)"
-        if s.reachedTarget, !notifiedDone {
-            notifiedDone = true
-            notifiedSoon = true
-            Notifier.post(id: "done-\(probe.uniqueIdentifier)",
-                          title: "Collagen target reached",
-                          body: "\(name): \(Int((s.conversion * 100).rounded())) % converted at the coldest sensor.")
-        } else if !notifiedSoon, let eta = s.secondsToTarget, eta < Self.soonThreshold {
-            notifiedSoon = true
-            Notifier.post(id: "soon-\(probe.uniqueIdentifier)",
-                          title: "Done in approximately 30 minutes",
-                          body: "\(name) is near the collagen target.")
+    // MARK: - Saving
+
+    /// Keeps the cook on disk while it runs, so it isn't lost if nobody ends it.
+    /// Every 5 minutes, or right away with `now`.
+    func save(now: Bool = false) {
+        guard var saving = cook, !tracker.samples.isEmpty,
+              now || Date().timeIntervalSince(lastSave) >= Self.saveInterval else { return }
+        let existing = store.record(saving.recordID)
+        // Someone who deletes the cook doesn't want it back.
+        let deleted = saving.wasSaved && existing == nil
+        // After a restart the log downloads again. Until then the saved cook has more.
+        let isNews = tracker.samplesToSave.count > existing?.samples.count ?? 0
+        if !saving.hasEnded { saving.lastSeen = Date() }
+        if !deleted, isNews, tracker.isWorthSaving, store.save(currentRecord(for: saving)) {
+            saving.wasSaved = true
         }
+        lastSave = Date()
+        cook = saving
     }
 
-    /// Saved copy of this cook, thinned to one sample a minute.
-    func makeRecord(name: String, doneness: Doneness?, notes: String) -> CookRecord {
-        var kept: [ProbeSample] = []
-        for s in samples where kept.last.map({ s.time - $0.time >= Self.historySpacing }) ?? true {
-            kept.append(s)
+    private func currentRecord(for cook: ActiveCook) -> CookRecord {
+        let samples = tracker.samplesToSave
+        guard var record = store.record(cook.recordID) else {
+            lastDefaultName = defaultName
+            return CookRecord(id: cook.recordID, date: Date(), name: defaultName, cutID: cut.id, samples: samples,
+                              startDate: startDate)
         }
-        if let last = samples.last, kept.last != last { kept.append(last) }
-        return CookRecord(date: Date(), name: name, cutID: cut.id, samples: kept, doneness: doneness, notes: notes,
-                          startDate: startDate)
+        if samples.count >= record.samples.count { record.samples = samples }
+        record.startDate = startDate ?? record.startDate
+        if !cook.hasEnded {
+            record.date = Date()
+            if record.cutID != cut.id {
+                if record.name == lastDefaultName { record.name = defaultName }
+                record.cutID = cut.id
+            }
+        }
+        lastDefaultName = defaultName
+        return record
+    }
+
+    /// To tell a name the app made up, which follows the cut, from one the person typed.
+    private var lastDefaultName: String?
+
+    private var defaultName: String {
+        "\(cut.name) \((startDate ?? Date()).formatted(date: .abbreviated, time: .omitted))"
+    }
+
+    /// What the "Save cook" screen starts with. A continued cook has its earlier rating.
+    var draft: (name: String, doneness: Doneness?, notes: String) {
+        let record = cook.flatMap { store.record($0.recordID) }
+        let name = record.flatMap { $0.cutID == cut.id ? $0.name : nil } ?? defaultName
+        return (name, record?.doneness, record?.notes ?? "")
     }
 }
