@@ -1,5 +1,4 @@
 import ActivityKit
-import Charts
 import SwiftUI
 import WidgetKit
 
@@ -10,8 +9,8 @@ struct CollagenWidgets: WidgetBundle {
     }
 }
 
-/// Matches the card at the top of the app's cook screen: the % converted with
-/// the target, the done time, a small graph, and core, surface and ambient.
+/// The probe's name and the cut, so two probes can be told apart, then the same as
+/// the card at the top of the app's cook screen: the % converted with the target, the done time, a small graph, and core, surface and ambient.
 struct CookLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CookActivityAttributes.self) { context in
@@ -31,10 +30,12 @@ struct CookLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 4) {
+                        TitleLine(state: state, startName: context.attributes.probeName)
                         if let graph = state.graph {
-                            SparklineView(graph: graph, state: state).frame(height: 40)
+                            SparklineView(graph: graph, target: state.target, fahrenheit: state.fahrenheit,
+                              reachedAfter: state.reached ? state.reachedAfter : nil, markerColor: .white).frame(height: 32)
                         }
-                        TemperatureLine(state: state, name: nil)
+                        TemperatureLine(state: state)
                     }
                     // Clear of the island's rounded corners.
                     .padding(.horizontal, 8)
@@ -62,19 +63,43 @@ private struct LockScreenView: View {
     let isStale: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // iOS cuts off anything over 160 points high.
+        VStack(alignment: .leading, spacing: 5) {
+            TitleLine(state: state, startName: name)
             HStack(alignment: .center) {
                 PercentView(state: state, size: 40)
                 Spacer()
                 StatusView(state: state, isStale: isStale)
             }
             if let graph = state.graph {
-                SparklineView(graph: graph, state: state).frame(height: 48)
+                SparklineView(graph: graph, target: state.target, fahrenheit: state.fahrenheit,
+                              reachedAfter: state.reached ? state.reachedAfter : nil, markerColor: .white).frame(height: 36)
             }
-            TemperatureLine(state: state, name: state.cutName ?? name)
+            TemperatureLine(state: state)
         }
-        .padding()
+        .padding(.horizontal)
+        .padding(.vertical, 12)
         .foregroundStyle(.white)
+    }
+}
+
+/// The probe's name, with the cut at the other end. If both don't fit, the cut
+/// is shortened first.
+private struct TitleLine: View {
+    let state: CookActivityAttributes.ContentState
+    /// For an activity from before the state had the name.
+    let startName: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(state.probeName ?? startName).fontWeight(.semibold).layoutPriority(1)
+            Spacer(minLength: 0)
+            if let cut = state.cutName {
+                Text(cut).foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .lineLimit(1)
     }
 }
 
@@ -129,6 +154,9 @@ private struct StatusView: View {
                     Text("Done in \(Text(timerInterval: Date()...doneBy, countsDown: true))")
                         .font(.headline.monospacedDigit())
                         .multilineTextAlignment(.trailing)
+                        // The Dynamic Island has less room than the Lock Screen.
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     Text("at \(Units.clock(doneBy))")
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
@@ -148,10 +176,9 @@ private struct StatusView: View {
     }
 }
 
-/// "Brisket · Core 190 °F · Surface 200 °F · Ambient 250 °F"
+/// "Core 190 °F · Surface 200 °F · Ambient 250 °F"
 private struct TemperatureLine: View {
     let state: CookActivityAttributes.ContentState
-    let name: String?
 
     var body: some View {
         let values = [("Core", Optional(state.coldestTemperature)),
@@ -160,108 +187,11 @@ private struct TemperatureLine: View {
             .compactMap { label, celsius in
                 celsius.map { "\(label) \(Units.temperature($0, fahrenheit: state.fahrenheit))" }
             }
-        Text(Units.keepTogether(([name].compactMap { $0 } + values).joined(separator: " · ")))
+        Text(Units.keepTogether(values.joined(separator: " · ")))
             .font(.caption.monospacedDigit())
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-    }
-}
-
-/// The core line with the area under it going from grey to green as the
-/// collagen converts, the dotted forecast and a marker at the done time, like
-/// the app's graph. No axes: there is no room.
-private struct SparklineView: View {
-    let graph: CookActivityAttributes.Sparkline
-    let state: CookActivityAttributes.ContentState
-
-    private struct Point: Identifiable {
-        let id: Int
-        let hours: Double
-        let value: Double
-        let level: Int
-    }
-
-    var body: some View {
-        let points = graph.minutes.indices.map { i in
-            Point(id: i, hours: Double(graph.minutes[i]) / 60, value: display(graph.core[i]),
-                  level: Self.level(percent: graph.percent[i], target: state.target))
-        }
-        let ahead = graph.forecastMinutes.indices.map { i in
-            Point(id: i, hours: Double(graph.forecastMinutes[i]) / 60, value: display(graph.forecastCore[i]), level: 0)
-        }
-        let values = (points + ahead).map(\.value)
-        let low = (values.min() ?? 0) - 5, high = (values.max() ?? 100) + 5
-        let start = points.first?.hours ?? 0
-        let end = max(points.last?.hours ?? 0, ahead.last?.hours ?? 0, start + 1.0 / 60)
-        let doneHours = state.reachedAfter.map { $0 / 3600 } ?? ahead.last?.hours
-
-        Chart {
-            ForEach(Self.runs(points)) { run in
-                ForEach(run.points) { p in
-                    AreaMark(x: .value("Hours", p.hours), yStart: .value("Low", low), yEnd: .value("Core", p.value),
-                             series: .value("Run", run.id))
-                        .foregroundStyle(Self.shade(run.level))
-                }
-            }
-            ForEach(points) { p in
-                LineMark(x: .value("Hours", p.hours), y: .value("Core", p.value), series: .value("Line", "Core"))
-                    .foregroundStyle(.blue)
-            }
-            ForEach(ahead) { p in
-                LineMark(x: .value("Hours", p.hours), y: .value("Core", p.value), series: .value("Line", "Forecast"))
-                    .foregroundStyle(.blue)
-                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 4]))
-            }
-            if let doneHours {
-                RuleMark(x: .value("Done", doneHours))
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: state.reached ? [] : [4, 3]))
-            }
-        }
-        .chartXScale(domain: start...end)
-        .chartYScale(domain: low...high)
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartLegend(.hidden)
-    }
-
-    private func display(_ tenths: Int) -> Double {
-        let celsius = Double(tenths) / 10
-        return state.fahrenheit ? celsius * 9 / 5 + 32 : celsius
-    }
-
-    private static let levels = 10
-
-    private static func level(percent: Int, target: Double) -> Int {
-        Int((min(Double(percent) / 100 / max(target, 0.0001), 1) * Double(levels)).rounded())
-    }
-
-    private struct Run: Identifiable {
-        let id: Int
-        let level: Int
-        var points: [Point]
-    }
-
-    /// Runs of one shade, each starting at the last point of the one before.
-    private static func runs(_ points: [Point]) -> [Run] {
-        var out: [Run] = []
-        for p in points {
-            if let last = out.last, last.level == p.level {
-                out[out.count - 1].points.append(p)
-            } else {
-                let start = out.last?.points.last.map { [$0] } ?? []
-                out.append(Run(id: out.count, level: p.level, points: start + [p]))
-            }
-        }
-        return out
-    }
-
-    /// Grey before any conversion, green at the target.
-    private static func shade(_ level: Int) -> Color {
-        let f = Double(level) / Double(levels)
-        return Color(red: 0.62 + (0.39 - 0.62) * f, green: 0.62 + (0.75 - 0.62) * f, blue: 0.62 + (0.13 - 0.62) * f)
-            .opacity(0.15 + 0.45 * f)
     }
 }
 

@@ -137,6 +137,11 @@ thermometer to see anything past the first screen.
   end"). The name is kept on the phone by serial number, because the probe
   itself can't store one, so Combustion's app won't show it. Clear it to go back
   to the serial number.
+- **First screen:** each probe with a cook shows a small copy of its cook card: the
+  percent converted, the done time, a small graph, and the core, surface and ambient
+  temperatures. With two or more cooks, a line at the top says when the last one is
+  done, and which one that is. A probe without a cook shows only its temperatures:
+  the app starts to follow a cook when you tap it.
 - **Headline and graph:** the cook screen and each saved cook open with one
   card, like the Stocks app: a big "% converted", a status line ("Done in
   approximately 1 hr, 40 min (at 6:05 PM)", or when the target was reached),
@@ -157,14 +162,14 @@ thermometer to see anything past the first screen.
   the target, each once per cook. Background Bluetooth is on, so these work with the phone locked
   while it's in range of the probe, a Booster or a Display.
 - **Live Activity:** the `CollagenWidgets` extension shows a small copy of the cook
-  card on the Lock Screen and in the expanded Dynamic Island: the percent
-  converted and the target, when it's done, a small graph of the core with its
+  card on the Lock Screen and in the expanded Dynamic Island: the probe's name and
+  the cut, the percent converted and the target, when it's done, a small graph of the core with its
   shading and dotted forecast, and the core, surface and ambient temperatures.
   The finish shows as a self-running countdown and a clock time when it's
   within 12 hours, and as an approximate time when it's further off. It starts when you open a cook and
-  updates whenever the percent ticks over, the finish time moves by more than 2 min
-  (or 5 % of the time left, if that's more), or
-  every 5 min. If no data arrives for 10 min it shows "Out of range". Turn it
+  updates whenever the percent ticks over, you rename the probe, the finish time moves by more than 2 min
+  (or 5 % of the time left, if that's more), a temperature changes by a degree (at most
+  every 30 s), or every 5 min. If no data arrives for 10 min it shows "Out of range". Turn it
   off per cook with the toggle on the cook screen. Ending the cook ends it.
 - **The 8-hour limit:** iOS ends any Live Activity after 8 hours, and only a
   foreground app can start a new one. When that happens mid-cook, the app

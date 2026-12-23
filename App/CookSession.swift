@@ -285,6 +285,13 @@ final class CookSession: ObservableObject {
         }
     }
 
+    /// The latest readings for the cook card. nil once the cook has ended.
+    var cardNow: CookGraphCard.Now? {
+        guard !hasEnded, let sample = latestSample, let s = summary else { return nil }
+        return CookGraphCard.Now(sample: sample, conversion: s.conversion, secondsToTarget: s.secondsToTarget,
+                                 probeIsOut: s.probeIsOut, forecastWait: s.forecastWait)
+    }
+
     // MARK: - Live Activity
 
     var liveActivityEnabled: Bool { liveActivity.isEnabled }

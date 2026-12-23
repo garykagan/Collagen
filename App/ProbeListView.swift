@@ -7,6 +7,8 @@ struct ProbeListView: View {
     @ObservedObject private var deviceManager = DeviceManager.shared
     @State private var showSettings = false
     @State private var showCooks = false
+    /// Worked out on a timer, because a view can't observe a changing number of cooks.
+    @State private var overview: CookOverviewText?
 
     private var probes: [Probe] {
         // Reading `devices` subscribes this view to changes in the device list.
@@ -28,6 +30,17 @@ struct ProbeListView: View {
                         ProgressView()
                     }
                 }
+                if let overview {
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(overview.title).font(.headline)
+                            if let detail = overview.detail {
+                                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
                 Section {
                     ForEach(probes, id: \.storageID) { probe in
                         NavigationLink(value: probe.storageID) {
@@ -36,12 +49,23 @@ struct ProbeListView: View {
                     }
                 }
             }
+            .task {
+                while !Task.isCancelled {
+                    let new = CookOverviewText(probes: probes, model: model)
+                    if new != overview { overview = new }
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
             .navigationTitle("Collagen")
             .navigationDestination(for: String.self) { id in
                 if let probe = probes.first(where: { $0.storageID == id }) {
                     CookView(session: model.session(for: probe), store: model.store, bluetooth: model.bluetooth)
                 } else {
-                    ContentUnavailableView("Thermometer not found", systemImage: "wifi.slash")
+                    ContentUnavailableView {
+                        Label { Text("Thermometer not found") } icon: {
+                            BluetoothSlashIcon(height: 52, relativeTo: .largeTitle)
+                        }
+                    }
                 }
             }
             .toolbar {
@@ -59,27 +83,6 @@ struct ProbeListView: View {
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showCooks) { CooksView(store: model.store) }
-        }
-    }
-}
-
-private struct ProbeRow: View {
-    @ObservedObject var probe: Probe
-    @EnvironmentObject private var model: AppModel
-    @AppStorage(Units.fahrenheitKey) private var useFahrenheit = Units.regionUsesFahrenheit
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading) {
-                Text(model.name(for: probe)).font(.headline)
-                Text(model.customName(for: probe) == nil
-                     ? probe.connectionLabel
-                     : "Probe \(probe.name) · \(probe.connectionLabel)")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Text(Units.temperature(probe.coreTemperature, fahrenheit: useFahrenheit))
-                .font(.title3.monospacedDigit())
         }
     }
 }

@@ -12,7 +12,7 @@ final class LiveActivityController {
     typealias State = CookActivityAttributes.ContentState
 
     private let probeID: String
-    /// For the next activity. A started one keeps the name it started with.
+    /// A running activity gets a new name with its next update.
     var probeName: String
     private var activity: Activity<CookActivityAttributes>?
     private var stateTask: Task<Void, Never>?
@@ -54,6 +54,7 @@ final class LiveActivityController {
                           coldestTemperature: temperatures["Core"] ?? s.limitingTemperature,
                           fahrenheit: fahrenheit,
                           cutName: cutName,
+                          probeName: probeName,
                           surfaceTemperature: temperatures["Surface"],
                           ambientTemperature: temperatures["Ambient"],
                           reachedAfter: reachedAt?.time,
@@ -102,7 +103,8 @@ final class LiveActivityController {
 
     // MARK: - Private
 
-    private static func sparkline(points: [GraphPoint], forecast: [TemperatureForecastPoint]) -> CookActivityAttributes.Sparkline? {
+    /// Also for the first screen.
+    static func sparkline(points: [GraphPoint], forecast: [TemperatureForecastPoint]) -> CookActivityAttributes.Sparkline? {
         typealias Sparkline = CookActivityAttributes.Sparkline
         let shown = Sparkline.evenlySpaced(points.compactMap { p in
             TemperatureChart.values(for: p.sample, mode: .overview).first { $0.0 == "Core" }.map { (p, $0.1) }
@@ -175,6 +177,8 @@ final class LiveActivityController {
 
 private extension CookActivityAttributes.ContentState {
     var updateContent: LiveActivityUpdates.Content {
-        .init(conversion: conversion, target: target, doneBy: doneBy, cutName: cutName, fahrenheit: fahrenheit)
+        .init(conversion: conversion, target: target, doneBy: doneBy, cutName: cutName, probeName: probeName,
+              fahrenheit: fahrenheit,
+              temperatures: [coldestTemperature, surfaceTemperature, ambientTemperature])
     }
 }

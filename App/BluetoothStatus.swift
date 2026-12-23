@@ -41,7 +41,7 @@ struct BluetoothNotice: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label(title, systemImage: "antenna.radiowaves.left.and.right.slash")
+            Label { Text(title) } icon: { BluetoothSlashIcon(height: 52, relativeTo: .largeTitle) }
         } description: {
             Text(message)
         } actions: {

@@ -68,18 +68,12 @@ struct CookView: View {
     private var graphCard: some View {
         Section {
             CookGraphCard(points: session.graphPoints, target: session.target,
-                          forecast: session.coreForecast, now: now,
+                          forecast: session.coreForecast, now: session.cardNow,
                           downloadPercent: session.downloadPercent, start: session.startDate,
                           fahrenheit: useFahrenheit)
         } footer: {
             Text("Touch and move along the graph to see the values at a time. The green area gets darker as the collagen converts. The dotted line and “Done in” use the temperature change during the last 20 minutes. After you move the meat, they are not reliable for approximately 20 minutes.")
         }
-    }
-
-    private var now: CookGraphCard.Now? {
-        guard !session.hasEnded, let sample = session.latestSample, let s = session.summary else { return nil }
-        return CookGraphCard.Now(sample: sample, conversion: s.conversion, secondsToTarget: s.secondsToTarget,
-                                 probeIsOut: s.probeIsOut, forecastWait: s.forecastWait)
     }
 
     @ViewBuilder private var endSection: some View {

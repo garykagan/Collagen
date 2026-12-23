@@ -90,6 +90,12 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// The cook on this probe, if the app follows one. Unlike `session(for:)`, this
+    /// doesn't start one: a probe that is only nearby isn't always cooking.
+    func currentSession(for probe: Probe) -> CookSession? {
+        sessions[probe.storageID]
+    }
+
     func session(for probe: Probe) -> CookSession {
         if let existing = sessions[probe.storageID] { return existing }
         let id = probe.storageID

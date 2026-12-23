@@ -164,21 +164,32 @@ struct CookGraphCard: View {
         let time = axis.label(reading.time / 3600)
         if reading.isForecast { return "At \(time) (forecast)" }
         if !reading.isLatest { return "At \(time)" }
+        return Self.status(now: now, reachedTarget: reachedTarget, reachedAt: reachedAt.map { axis.label($0.hours) },
+                           endedAt: time)
+    }
+
+    /// The status line for the latest reading. The first screen shows it too.
+    static func status(now: Now?, reachedTarget: Bool, reachedAt: String?, endedAt: String) -> String {
         if reachedTarget {
-            return reachedAt.map { "Target reached at \(axis.label($0.hours))" } ?? "Target reached"
+            return reachedAt.map { "Target reached at \($0)" } ?? "Target reached"
         }
-        guard let now else { return "Ended at \(time), below the target" }
+        guard let now else { return "Ended at \(endedAt), below the target" }
         if now.probeIsOut { return "Paused until the thermometer is in the meat and the temperature is stable" }
         guard let eta = now.secondsToTarget else {
             // The forecast needs a few minutes of readings to see a trend.
             guard now.forecastWait > 0 else { return "No estimate yet" }
             return "Estimate in approximately \(Int((now.forecastWait / 60).rounded(.up))) min"
         }
-        let estimate = "Done in approximately \(Units.estimate(eta))"
+        return done(in: eta, "Done")
+    }
+
+    /// "Done in approximately 1 hr, 40 min (at 6:05 PM)"
+    static func done(in eta: TimeInterval, _ what: String) -> String {
+        let estimate = "\(what) in approximately \(Units.estimate(eta))"
         // A clock time without a date is only clear within the next 12 hours.
         guard eta <= 12 * 3600 else { return estimate }
         let clock = Units.clock(Date.now.addingTimeInterval(eta))
-        return "\(estimate) (at \(clock))"
+        return "\(estimate) (at\u{00A0}\(clock))"
     }
 
     private func temperatureLine(for reading: Reading) -> String {

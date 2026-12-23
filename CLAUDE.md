@@ -124,6 +124,10 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     permission state, which the SDK doesn't expose. The Simulator always reports
     "unsupported".
   - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`, `CutsView`.
+    `ProbeListView` shows each probe as a `ProbeRow`. That uses
+    `AppModel.currentSession(for:)`, not `session(for:)`, because the latter starts
+    a cook. With two or more cooks, `CookOverview` (in the package) works out when
+    the last one is done.
     `CookRecordView` shows a saved cook: from Cooks, and as the summary in
     `EndCookView` after saving.
     `CookView` redraws every couple of seconds, and a redrawn open menu drops
@@ -140,7 +144,8 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     the same sensor the forecast uses. It's `Equatable`, with the selection
     passed in as a value, so it only redraws when a point is added or the
     finger moves.
-- `Shared/`: `CookActivityAttributes` and `Units`, compiled into both targets.
+- `Shared/`: `CookActivityAttributes`, `SparklineView` (the small graph, for the
+  Live Activity and the first screen) and `Units`, compiled into both targets.
   The activity state carries a `Sparkline` (at most 40 graph points and 12
   forecast points, as integers) so the Live Activity can draw the card's graph
   and stay well under ActivityKit's 4 KB limit.

@@ -46,15 +46,25 @@ public struct LiveActivityUpdates: Equatable, Sendable {
         public var target: Double
         public var doneBy: Date?
         public var cutName: String?
+        public var probeName: String?
         public var fahrenheit: Bool
+        /// Core, surface and ambient, °C.
+        public var temperatures: [Double?]
 
-        public init(conversion: Double, target: Double, doneBy: Date?, cutName: String?, fahrenheit: Bool) {
+        public init(conversion: Double, target: Double, doneBy: Date?, cutName: String?, probeName: String? = nil,
+                    fahrenheit: Bool, temperatures: [Double?] = []) {
             self.conversion = conversion
             self.target = target
             self.doneBy = doneBy
             self.cutName = cutName
+            self.probeName = probeName
             self.fahrenheit = fahrenheit
+            self.temperatures = temperatures
         }
+
+        /// In whole °F, for both units: that's what the activity shows in °F, and
+        /// about half a degree in °C, where it shows tenths.
+        var wholeDegrees: [Double?] { temperatures.map { $0.map { ($0 * 9 / 5 + 32).rounded() } } }
 
         var reached: Bool { conversion >= target }
     }
@@ -62,6 +72,8 @@ public struct LiveActivityUpdates: Equatable, Sendable {
     /// Without an update for this long, the activity shows "Out of range".
     public static let staleAfter: TimeInterval = 10 * 60
     public static let heartbeat: TimeInterval = 5 * 60
+    /// A temperature alone isn't worth more updates than this: ambient never sits still.
+    public static let temperatureInterval: TimeInterval = 30
 
     private var last: Content?
     private var lastSentAt = Date.distantPast
@@ -72,7 +84,7 @@ public struct LiveActivityUpdates: Equatable, Sendable {
     public func shouldSend(_ new: Content, now: Date = .now) -> Bool {
         guard let last else { return true }
         if last.reached != new.reached || last.fahrenheit != new.fahrenheit || last.cutName != new.cutName
-            || abs(last.target - new.target) > 0.0001 { return true }
+            || last.probeName != new.probeName || abs(last.target - new.target) > 0.0001 { return true }
         if Int(last.conversion * 100) != Int(new.conversion * 100) { return true }
         switch (last.doneBy, new.doneBy) {
         // A far-off forecast wanders by minutes; only send moves that matter.
@@ -80,6 +92,8 @@ public struct LiveActivityUpdates: Equatable, Sendable {
         case (nil, .some), (.some, nil): return true
         default: break
         }
+        if last.wholeDegrees != new.wholeDegrees,
+           now.timeIntervalSince(lastSentAt) >= Self.temperatureInterval { return true }
         // Keep pushing the stale date forward so "Out of range" only shows when data stops.
         return now.timeIntervalSince(lastSentAt) > Self.heartbeat
     }

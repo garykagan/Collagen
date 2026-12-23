@@ -10,8 +10,10 @@ final class CookTimingTests: XCTestCase {
     func at(_ seconds: TimeInterval) -> Date { start.addingTimeInterval(seconds) }
 
     func content(_ conversion: Double = 0.3, target: Double = 0.5, doneBy: Date? = nil,
-                 cutName: String = "Brisket", fahrenheit: Bool = true) -> Content {
-        Content(conversion: conversion, target: target, doneBy: doneBy, cutName: cutName, fahrenheit: fahrenheit)
+                 cutName: String = "Brisket", probeName: String = "Flat", fahrenheit: Bool = true,
+                 temperatures: [Double?] = []) -> Content {
+        Content(conversion: conversion, target: target, doneBy: doneBy, cutName: cutName, probeName: probeName,
+                fahrenheit: fahrenheit, temperatures: temperatures)
     }
 
     /// Steam for 3 h, then smoke: 5 to 90 °C in 3 h, then held at 93 °C. Calls
@@ -109,8 +111,27 @@ final class CookTimingTests: XCTestCase {
         XCTAssertTrue(updates.shouldSend(content(0.301, target: 0.4), now: at(10)))
         XCTAssertTrue(updates.shouldSend(content(0.301, target: 0.3), now: at(10)))
         XCTAssertTrue(updates.shouldSend(content(0.301, cutName: "Pork shoulder"), now: at(10)))
+        XCTAssertTrue(updates.shouldSend(content(0.301, probeName: "Point"), now: at(10)))
         XCTAssertTrue(updates.shouldSend(content(0.301, fahrenheit: false), now: at(10)))
         XCTAssertTrue(updates.shouldSend(content(0.301, doneBy: at(3600)), now: at(10)))
+    }
+
+    func testSendsATemperatureChangeAtMostEvery30Seconds() {
+        var updates = LiveActivityUpdates()
+        // Frozen meat: no percent and no done time to update for. 30, 36 and 86 °F.
+        updates.sent(content(0, temperatures: [-1.1, 2.2, 30]), now: start)
+        // 0.2 °F more, which shows as the same number.
+        XCTAssertFalse(updates.shouldSend(content(0, temperatures: [-1.1, 2.2, 30.1]), now: at(60)))
+        // 87 °F.
+        let warmer = content(0, temperatures: [-1.1, 2.2, 30.6])
+        XCTAssertFalse(updates.shouldSend(warmer, now: at(29)))
+        XCTAssertTrue(updates.shouldSend(warmer, now: at(30)))
+        updates.sent(warmer, now: at(30))
+        XCTAssertFalse(updates.shouldSend(content(0, temperatures: [-1.1, 2.2, 31.2]), now: at(59)))
+        // A sensor that comes or goes.
+        XCTAssertTrue(updates.shouldSend(content(0, temperatures: [-1.1, nil, 30.6]), now: at(60)))
+        // Everything else still goes out right away.
+        XCTAssertTrue(updates.shouldSend(content(0.01, temperatures: [-1.1, 2.2, 30.6]), now: at(31)))
     }
 
     func testAFarOffDoneTimeMayWander() {

@@ -14,6 +14,9 @@ struct CookActivityAttributes: ActivityAttributes {
         var fahrenheit: Bool
         /// Optional so an activity started by an older version still decodes.
         var cutName: String?
+        /// The probe's name now: it can change while the activity runs. Optional,
+        /// as `cutName`.
+        var probeName: String?
         /// Outermost in-meat sensor, °C. Optional, as `cutName`.
         var surfaceTemperature: Double?
         /// T8, the handle, °C. Optional, as `cutName`.
@@ -54,5 +57,6 @@ struct CookActivityAttributes: ActivityAttributes {
     }
 
     var probeID: String
+    /// The name when the activity started.
     var probeName: String
 }
