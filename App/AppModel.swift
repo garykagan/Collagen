@@ -85,14 +85,14 @@ final class AppModel: ObservableObject {
 
     private func resumeCooks() {
         for probe in DeviceManager.shared.getProbes()
-        where sessions[probe.uniqueIdentifier] == nil && activeCooks[probe.uniqueIdentifier]?.shouldResume() == true {
+        where sessions[probe.storageID] == nil && activeCooks[probe.storageID]?.shouldResume() == true {
             _ = session(for: probe)
         }
     }
 
     func session(for probe: Probe) -> CookSession {
-        if let existing = sessions[probe.uniqueIdentifier] { return existing }
-        let id = probe.uniqueIdentifier
+        if let existing = sessions[probe.storageID] { return existing }
+        let id = probe.storageID
         let session = CookSession(probe: probe, parameters: parameters, cut: cut(cutIDs[id]), name: name(for: probe),
                                   cook: activeCooks[id], store: store,
                                   remember: { [weak self] in self?.activeCooks[id] = $0 })
@@ -123,14 +123,14 @@ final class AppModel: ObservableObject {
 
     /// As typed, so a space between words survives while typing.
     func customName(for probe: Probe) -> String? {
-        probeNames[probe.uniqueIdentifier]
+        probeNames[probe.storageID]
     }
 
     /// A blank name goes back to the serial number.
     func setName(_ name: String, for probe: Probe) {
         let blank = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        probeNames[probe.uniqueIdentifier] = blank ? nil : name
-        sessions[probe.uniqueIdentifier]?.update(name: self.name(for: probe))
+        probeNames[probe.storageID] = blank ? nil : name
+        sessions[probe.storageID]?.update(name: self.name(for: probe))
     }
 
     // MARK: - Cuts
@@ -141,7 +141,7 @@ final class AppModel: ObservableObject {
     }
 
     func choose(_ cutID: String, for session: CookSession) {
-        cutIDs[session.probe.uniqueIdentifier] = cutID
+        cutIDs[session.probe.storageID] = cutID
         session.update(cut: cut(cutID))
     }
 

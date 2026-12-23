@@ -77,10 +77,10 @@ thermometer to see anything past the first screen.
   the hours in between are missing. If some readings never arrive, the
   temperature is taken to change in a straight line across the gap.
 - **Boosters and Displays:** the app also gets readings, and the stored log,
-  through a Combustion Booster or Display over Bluetooth (MeatNet), so the phone
-  only has to be near one of those. The cook screen then says "Through MeatNet",
-  and the info button there says through which device. It switches between that
-  and a direct connection by itself. It doesn't use their WiFi: that goes through
+  through a Combustion Booster, Display or Giant Grill Gauge over Bluetooth
+  (MeatNet), so the phone only has to be near one of those. The cook screen then
+  says "Through MeatNet", and the info button there says through which device. It
+  switches between that and a direct connection by itself. It doesn't use their WiFi: that goes through
   Combustion's cloud, which has no documented access for other apps.
 - **Starting and ending a cook:** a cook starts with the first reading after the
   probe leaves its charger. **End cook and rate it** stops the counting, the

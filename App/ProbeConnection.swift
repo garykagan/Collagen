@@ -1,10 +1,14 @@
 import CombustionBLE
 
 extension Probe {
+    /// The key for what the app remembers about a probe: its name, cut and running
+    /// cook. Not the SDK's `uniqueIdentifier`, because its format changed after 1.0.0.
+    var storageID: String { String(serialNumber) }
+
     /// Readings come through a MeatNet repeater (a Booster or Display). The SDK
     /// then drops the direct connection, so `connectionState` says disconnected.
     var isRelayed: Bool {
-        guard connectionState != .connected, maxSequenceNumber != nil, !statusNotificationsStale else { return false }
+        guard connectionState != .connected, sequenceNumberRange != nil, !statusNotificationsStale else { return false }
         // Right after the switch, the last reading still came directly. Only the
         // SDK calls disconnect(), and only when a repeater has taken over.
         return lastNormalModeHopCount != nil || !maintainingConnection

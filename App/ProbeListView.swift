@@ -29,8 +29,8 @@ struct ProbeListView: View {
                     }
                 }
                 Section {
-                    ForEach(probes, id: \.uniqueIdentifier) { probe in
-                        NavigationLink(value: probe.uniqueIdentifier) {
+                    ForEach(probes, id: \.storageID) { probe in
+                        NavigationLink(value: probe.storageID) {
                             ProbeRow(probe: probe)
                         }
                     }
@@ -38,7 +38,7 @@ struct ProbeListView: View {
             }
             .navigationTitle("Collagen")
             .navigationDestination(for: String.self) { id in
-                if let probe = probes.first(where: { $0.uniqueIdentifier == id }) {
+                if let probe = probes.first(where: { $0.storageID == id }) {
                     CookView(session: model.session(for: probe), store: model.store, bluetooth: model.bluetooth)
                 } else {
                     ContentUnavailableView("Thermometer not found", systemImage: "wifi.slash")

@@ -61,17 +61,21 @@ extension Probe {
         if connectionState == .connected { return .direct }
         guard isRelayed else { return nil }
         let nodes = DeviceManager.shared.getMeatnetNodes().filter {
-            $0.connectionState == .connected && $0.probes[serialNumber] != nil
+            $0.connectionState == .connected && $0.hasReadings(of: self)
         }
         return .relayed(devices: nodes.map(\.kindName).sorted(), count: lastNormalModeHopCount.map { Int($0.rawValue) + 1 })
     }
 }
 
 private extension MeatNetNode {
+    /// The SDK removes a probe from this list after 30 s without its readings.
+    func hasReadings(of probe: Probe) -> Bool { devices[probe.serialNumberString] != nil }
+
     var kindName: String {
         switch dfuType {
         case .display: return "Display"
         case .charger: return "Booster" // Its model name says "Charger".
+        case .gauge: return "Giant Grill Gauge"
         default: return "MeatNet device" // Not known yet, or another kind.
         }
     }

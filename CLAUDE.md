@@ -38,8 +38,9 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
 
 - **Thermometer only.** The app doesn't use other Combustion devices, such as
   the Giant Grill Gauge or the Engine. The conversion integral only needs meat
-  temperatures, and the probe's handle sensor covers ambient. Boosters and
-  Displays only pass on the thermometer's readings, over Bluetooth. No WiFi:
+  temperatures, and the probe's handle sensor covers ambient. Boosters,
+  Displays and the Giant Grill Gauge only pass on the thermometer's readings, over
+  Bluetooth. No WiFi:
   Combustion's cloud has no documented API, and there is no local-network mode.
 - **Cooking method it's built around:** Chris Young's brisket. Steam it for a few
   hours, then smoke it until the collagen is converted. Total cook is under 8 hours, so the
@@ -118,7 +119,7 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     cut, name and `ActiveCook` in UserDefaults, and saved cooks as JSON in
     Documents/Cooks. `AppModel` resumes a running cook when its probe turns up.
     The probe can't store a name (only an ID 1–8 and a color code), so names
-    are app-side, keyed by `uniqueIdentifier`.
+    are app-side, keyed by `storageID`.
   - `BluetoothStatus`: its own `CBCentralManager`, only for the on/off and
     permission state, which the SDK doesn't expose. The Simulator always reports
     "unsupported".
@@ -144,11 +145,15 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
 
 ## Package pin
 
-`IOS-DFU-Library` (a dependency of the Combustion SDK) is pinned to a commit on
-its main branch, because 4.17.0 causes watchOS deprecation warnings in Xcode 27.
-The library code is the same as 4.17.0. Remove the pin once a newer release is out.
+The Combustion SDK is pinned to a commit on its `develop` branch. The newest
+release, 1.0.0 (2023), silently drops every reading that comes through a Display,
+Booster or Giant Grill Gauge with current firmware: it looks for the hop count at
+byte 34 of the probe status, but newer firmware sends a longer message with it at
+byte 52. Go back to a release once there is one that reads those. When moving the
+pin, check that `Probe.uniqueIdentifier` isn't used to store anything: its format
+changed after 1.0.0, so the app uses its own `probe.storageID`.
 
-## Combustion SDK notes (combustion-ios-ble 1.0.0, MIT)
+## Combustion SDK notes (combustion-ios-ble, MIT)
 
 - The README is out of date. Use `DeviceManager.shared.devices` (published)
   and `getProbes()`, not `probes`.
@@ -160,8 +165,9 @@ The library code is the same as 4.17.0. Remove the pin once a newer release is o
   `probe.route` (`App/ProbeRoute.swift`), which also says through which device. A
   "Disconnect" button wouldn't last. Its way back to a direct connection needs
   advertisements, which iOS holds back in the background, so `connectIfSilent()`
-  and `CookSession.repeaterLost()` ask for one too. Checked only with made-up
-  repeater messages, not with a real Booster or Display.
+  and `CookSession.repeaterLost()` ask for one too. Checked with a real
+  Display and Giant Grill Gauge in the foreground, not with a Booster or a locked
+  phone.
 - `LoggedProbeDataPoint`: `sequenceNum`, `temperatures.values` (8 values in °C,
   T1 is the tip, T8 is the handle), `virtualSurface` (rawValue 0…3 → T4…T7).
   In-meat sensors are taken as T1 through the virtual surface sensor.

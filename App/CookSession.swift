@@ -71,7 +71,7 @@ final class CookSession: ObservableObject {
         self.remember = remember
         hasEnded = cook?.hasEnded ?? false
         tracker = CookTracker(parameters: parameters, start: cook?.start ?? 0, end: cook?.end)
-        liveActivity = LiveActivityController(probeID: probe.uniqueIdentifier, probeName: name,
+        liveActivity = LiveActivityController(probeID: probe.storageID, probeName: name,
                                               isEnabled: !(cook?.hidesLiveActivity ?? false))
         liveActivity.onEnabledChange = { [weak self] enabled in
             self?.objectWillChange.send()
@@ -79,8 +79,9 @@ final class CookSession: ObservableObject {
         }
 
         // connect() keeps reconnecting and downloads the probe's stored log. If a
-        // Booster or Display passes on the readings, the SDK disconnects again.
-        probe.connect()
+        // Booster or Display already passes on the readings, that isn't needed: the
+        // SDK would connect and then disconnect again.
+        if !probe.isRelayed { probe.connect() }
 
         // Status notifications arrive with each sample, also in the background.
         probe.objectWillChange
@@ -274,11 +275,11 @@ final class CookSession: ObservableObject {
         let name = "\(cut.name), \(self.name)"
         switch alert {
         case .done(let conversion):
-            Notifier.post(id: "done-\(probe.uniqueIdentifier)",
+            Notifier.post(id: "done-\(probe.storageID)",
                           title: "Collagen target reached",
                           body: "\(name): \(Units.percent(conversion)) converted at the coldest sensor.")
         case .soon(let seconds):
-            Notifier.post(id: "soon-\(probe.uniqueIdentifier)",
+            Notifier.post(id: "soon-\(probe.storageID)",
                           title: "Done in approximately \(Units.estimate(seconds))",
                           body: "\(name) is near the collagen target.")
         }

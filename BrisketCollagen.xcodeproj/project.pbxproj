@@ -213,7 +213,6 @@
 			mainGroup = BE4538B04E401F7B9BEDC08F;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				D0F1A7C45B2E4E8F9A3C6D17 /* XCRemoteSwiftPackageReference "IOS-DFU-Library" */,
 				5854F200586D2A247FEF6B63 /* XCRemoteSwiftPackageReference "combustion-ios-ble" */,
 				693CD1461B38C500937CCB0F /* XCLocalSwiftPackageReference "Packages/CollagenKinetics" */,
 			);
@@ -506,16 +505,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/combustion-inc/combustion-ios-ble";
 			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
-			};
-		};
-		D0F1A7C45B2E4E8F9A3C6D17 /* XCRemoteSwiftPackageReference "IOS-DFU-Library" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/NordicSemiconductor/IOS-DFU-Library";
-			requirement = {
 				kind = revision;
-				revision = 3b83617505b7e712860c2f237f8651ea1940549c;
+				revision = 46872ccb2839acdaab7e0fb401e90562426d097a;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
