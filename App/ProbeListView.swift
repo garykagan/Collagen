@@ -7,6 +7,10 @@ struct ProbeListView: View {
     @ObservedObject private var deviceManager = DeviceManager.shared
     @State private var showSettings = false
     @State private var showCooks = false
+    /// The `storageID` of the probe whose cook is open.
+    @State private var path: [String] = []
+    /// A new number makes a new navigation stack.
+    @State private var stackID = 0
     /// Worked out on a timer, because a view can't observe a changing number of cooks.
     @State private var overview: CookOverviewText?
 
@@ -17,18 +21,12 @@ struct ProbeListView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if let problem = bluetooth.problem {
                     BluetoothNotice(problem: problem)
                 } else if probes.isEmpty {
-                    ContentUnavailableView {
-                        Label("Looking for your thermometer", systemImage: "thermometer.medium")
-                    } description: {
-                        Text("Remove it from the charger. Keep your phone near the thermometer, a Booster or a Display.")
-                    } actions: {
-                        ProgressView()
-                    }
+                    LookingForThermometer()
                 }
                 if let overview {
                     Section {
@@ -60,12 +58,11 @@ struct ProbeListView: View {
             .navigationDestination(for: String.self) { id in
                 if let probe = probes.first(where: { $0.storageID == id }) {
                     CookView(session: model.session(for: probe), store: model.store, bluetooth: model.bluetooth)
+                } else if let problem = bluetooth.problem {
+                    BluetoothNotice(problem: problem)
                 } else {
-                    ContentUnavailableView {
-                        Label { Text("Thermometer not found") } icon: {
-                            BluetoothSlashIcon(height: 52, relativeTo: .largeTitle)
-                        }
-                    }
+                    // A Live Activity can open the app before its probe turns up.
+                    LookingForThermometer()
                 }
             }
             .toolbar {
@@ -83,6 +80,30 @@ struct ProbeListView: View {
             }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showCooks) { CooksView(store: model.store) }
+        }
+        .id(stackID)
+        .onOpenURL { url in
+            guard let id = CookActivityAttributes.probeID(from: url) else { return }
+            showSettings = false
+            showCooks = false
+            // If this cook is open already, leave it as it is: its rating may be half done.
+            guard path != [id] else { return }
+            // A new stack closes another cook's sheets. Without it, this cook also keeps
+            // the other one's scrolling, which can hide the title.
+            if !path.isEmpty { stackID += 1 }
+            path = [id]
+        }
+    }
+}
+
+private struct LookingForThermometer: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label("Looking for your thermometer", systemImage: "thermometer.medium")
+        } description: {
+            Text("Remove it from the charger. Keep your phone near the thermometer, a Booster or a Display.")
+        } actions: {
+            ProgressView()
         }
     }
 }

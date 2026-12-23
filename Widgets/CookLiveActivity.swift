@@ -15,6 +15,7 @@ struct CookLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: CookActivityAttributes.self) { context in
             LockScreenView(state: context.state, name: context.attributes.probeName, isStale: context.isStale)
+                .widgetURL(context.attributes.url)
                 .activityBackgroundTint(Color.black.opacity(0.7))
                 .activitySystemActionForegroundColor(.orange)
         } dynamicIsland: { context in
@@ -52,6 +53,7 @@ struct CookLiveActivity: Widget {
                     .gaugeStyle(.accessoryCircularCapacity)
                     .tint(state.tint)
             }
+            .widgetURL(context.attributes.url)
             .keylineTint(.orange)
         }
     }

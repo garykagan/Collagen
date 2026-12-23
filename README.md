@@ -169,7 +169,7 @@ thermometer to see anything past the first screen.
   within 12 hours, and as an approximate time when it's further off. It starts when you open a cook and
   updates whenever the percent ticks over, you rename the probe, the finish time moves by more than 2 min
   (or 5 % of the time left, if that's more), a temperature changes by a degree (at most
-  every 30 s), or every 5 min. If no data arrives for 10 min it shows "Out of range". Turn it
+  every 30 s), or every 5 min. Tap it to open that probe's cook. If no data arrives for 10 min it shows "Out of range". Turn it
   off per cook with the toggle on the cook screen. Ending the cook ends it.
 - **The 8-hour limit:** iOS ends any Live Activity after 8 hours, and only a
   foreground app can start a new one. When that happens mid-cook, the app

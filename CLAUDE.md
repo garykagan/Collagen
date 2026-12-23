@@ -148,7 +148,9 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   Live Activity and the first screen) and `Units`, compiled into both targets.
   The activity state carries a `Sparkline` (at most 40 graph points and 12
   forecast points, as integers) so the Live Activity can draw the card's graph
-  and stay well under ActivityKit's 4 KB limit.
+  and stay well under ActivityKit's 4 KB limit. A tap on the activity opens its
+  probe's cook: `CookActivityAttributes.url` goes to `onOpenURL` in `ProbeListView`,
+  maybe before that probe has turned up.
 
 ## Package pin
 

@@ -59,4 +59,17 @@ struct CookActivityAttributes: ActivityAttributes {
     var probeID: String
     /// The name when the activity started.
     var probeName: String
+
+    /// A tap on the activity opens the app with this. iOS gives it straight to the
+    /// app, so its scheme isn't registered and other apps can't open it.
+    var url: URL? { URL(string: "\(Self.urlPrefix)\(probeID)") }
+
+    /// The probe a tapped activity belongs to; nil for any other URL.
+    static func probeID(from url: URL) -> String? {
+        let text = url.absoluteString
+        guard text.hasPrefix(urlPrefix), text.count > urlPrefix.count else { return nil }
+        return String(text.dropFirst(urlPrefix.count))
+    }
+
+    private static let urlPrefix = "collagen://probe/"
 }
