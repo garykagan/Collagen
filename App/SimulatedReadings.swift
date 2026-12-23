@@ -17,7 +17,7 @@ extension Probe {
     /// For the list of probes, in °C.
     var coreTemperature: Double? {
         if let newest = temperatureLogs.last?.dataPoints.last, let sample = simulatedSample(for: newest) {
-            return sample.inMeatSensors.map { sample.temperatures[$0] }.min()
+            return sample.coreTemperature
         }
         return virtualTemperatures?.coreTemperature
     }

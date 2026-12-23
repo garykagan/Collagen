@@ -125,6 +125,21 @@ final class CollagenKineticsTests: XCTestCase {
         XCTAssertEqual(target, p.conversion(equivalentSeconds: 4 * 3600), accuracy: 1e-9)
     }
 
+    func testCalibrationIgnoresJuiciness() {
+        func cook(_ juiciness: Juiciness?) -> CookRecord {
+            CookRecord(date: .now, name: "", samples: [
+                ProbeSample(time: 0, temperatures: Array(repeating: 90, count: 8), inMeatSensors: [0]),
+                ProbeSample(time: 4 * 3600, temperatures: Array(repeating: 90, count: 8), inMeatSensors: [0]),
+            ], doneness: .perfect, juiciness: juiciness)
+        }
+        func target(_ juiciness: Juiciness?) -> Double? {
+            Calibration.suggestedTarget(for: CutProfile.brisket.id, records: [cook(juiciness)], parameters: p)
+        }
+        XCTAssertNotNil(target(nil))
+        XCTAssertEqual(target(.dry), target(nil))
+        XCTAssertEqual(target(.juicy), target(nil))
+    }
+
     func testCalibrationBracketsToughAndOverdone() {
         func cook(hoursAt90: Double, _ d: Doneness) -> CookRecord {
             CookRecord(date: .now, name: "", samples: [

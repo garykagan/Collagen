@@ -190,11 +190,33 @@ final class CookArchiveTests: XCTestCase {
         try archive.save(b)
         try archive.save(a)
         a.doneness = .perfect
+        a.juiciness = .dry
         try archive.save(a)
         XCTAssertEqual(archive.load(), [a, b])
         b.notes = "x"
         try archive.delete(a.id)
         XCTAssertEqual(archive.load().map(\.id), [b.id])
+    }
+
+    func testReadsCooksSavedWithoutJuiciness() throws {
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(record("A"))) as? [String: Any])
+        json["juiciness"] = nil
+        json["doneness"] = "perfect"
+        let old = try JSONDecoder().decode(CookRecord.self, from: JSONSerialization.data(withJSONObject: json))
+        XCTAssertEqual(old.doneness, .perfect)
+        XCTAssertNil(old.juiciness)
+    }
+
+    func testHighestCoreTemperature() {
+        func sample(_ time: TimeInterval, _ temperatures: [Double]) -> ProbeSample {
+            ProbeSample(time: time, temperatures: temperatures, inMeatSensors: [0, 1])
+        }
+        var cook = record("A")
+        // The third sensor is the hottest, but outside the meat.
+        cook.samples = [sample(0, [60, 65, 120]), sample(60, [92, 90, 120]), sample(120, [22, 21, 23]), sample(180, [85, 88, 120])]
+        XCTAssertEqual(cook.highestCoreTemperature, 90)
+        cook.samples = []
+        XCTAssertNil(cook.highestCoreTemperature)
     }
 
     func testAFailedSaveThrows() throws {

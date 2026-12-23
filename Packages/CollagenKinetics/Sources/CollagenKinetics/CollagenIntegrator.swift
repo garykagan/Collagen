@@ -14,6 +14,11 @@ public struct ProbeSample: Codable, Equatable, Sendable {
         self.temperatures = temperatures
         self.inMeatSensors = inMeatSensors
     }
+
+    /// The coldest sensor in the meat, °C. nil if none is.
+    public var coreTemperature: Double? {
+        inMeatSensors.filter(temperatures.indices.contains).map { temperatures[$0] }.filter(\.isFinite).min()
+    }
 }
 
 /// Snapshot of where the cook stands.

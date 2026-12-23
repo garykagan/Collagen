@@ -116,6 +116,15 @@ thermometer to see anything past the first screen.
   ratings only calibrate that target. **Cooks > Cuts and targets** edits targets
   and adds custom cuts, which start from an existing cut's target. The choice is
   remembered per probe.
+- **Ratings:** rate the tenderness and juiciness of a cook when you end it, or
+  any time later in Cooks. Only the tenderness calibrates the target, because
+  meat can be tender and still dry. A saved cook also shows its highest core
+  temperature, to see if the hotter cooks were the drier ones.
+- **Next time:** a rated cook suggests what to change. For the tenderness, that's
+  the cut's target. For dry meat, it's a core 5 °C cooler, with how much longer
+  that takes, unless the meat was overdone (change the target first) or never got
+  above 85 °C (look for another cause). The 5 °C and 85 °C are rules of thumb. The
+  target only changes when you tap the button.
 - **Probe names:** name a probe in the cook screen's Thermometer section ("Point
   end"). The name is kept on the phone by serial number, because the probe
   itself can't store one, so Combustion's app won't show it. Clear it to go back
@@ -166,10 +175,11 @@ thermometer to see anything past the first screen.
 
 **Calibrating:** for a fixed Ea, k₉₀ and the target trade off exactly. Only
 their combination, the equivalent time at 90 °C, matters, so calibrating the target is
-enough. End each cook, rate it tough / perfect / overdone, and the cut's
+enough. End each cook, rate its tenderness as tough / perfect / overdone, and the cut's
 screen suggests a target from the cooks of that cut. That's the median equivalent time of your perfect cooks, or
 halfway between your toughest and most overdone if you have no perfect ones
-yet. Ea only shows up when you compare cooks at different pit temperatures.
+yet. With only tough or only overdone cooks, it's a first guess: 20 % more or less
+equivalent time than that cook, and never the wrong way from the current target. Ea only shows up when you compare cooks at different pit temperatures.
 Saved cooks keep their per-minute samples and a CSV export, so you can fit Ea
 offline later.
 

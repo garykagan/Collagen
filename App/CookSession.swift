@@ -134,11 +134,12 @@ final class CookSession: ObservableObject {
 
     /// Stops counting and saves the cook with its rating. Returns false, and
     /// carries on, if it can't be saved.
-    func end(name: String, doneness: Doneness?, notes: String) -> Bool {
+    func end(name: String, doneness: Doneness?, juiciness: Juiciness?, notes: String) -> Bool {
         guard var ended = cook, let newest = tracker.newestTime else { return false }
         var record = currentRecord(for: ended)
         record.name = name
         record.doneness = doneness
+        record.juiciness = juiciness
         record.notes = notes
         guard store.save(record) else { return false }
 
@@ -336,10 +337,10 @@ final class CookSession: ObservableObject {
         "\(cut.name) \((startDate ?? Date()).formatted(date: .abbreviated, time: .omitted))"
     }
 
-    /// What the "Save cook" screen starts with. A continued cook has its earlier rating.
-    var draft: (name: String, doneness: Doneness?, notes: String) {
+    /// What the "Save cook" screen starts with. A continued cook has its earlier ratings.
+    var draft: (name: String, doneness: Doneness?, juiciness: Juiciness?, notes: String) {
         let record = cook.flatMap { store.record($0.recordID) }
         let name = record.flatMap { $0.cutID == cut.id ? $0.name : nil } ?? defaultName
-        return (name, record?.doneness, record?.notes ?? "")
+        return (name, record?.doneness, record?.juiciness, record?.notes ?? "")
     }
 }

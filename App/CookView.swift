@@ -170,6 +170,7 @@ struct EndCookView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var doneness: Doneness?
+    @State private var juiciness: Juiciness?
     @State private var notes: String
     @State private var saveFailed = false
 
@@ -178,6 +179,7 @@ struct EndCookView: View {
         let draft = session.draft
         _name = State(initialValue: draft.name)
         _doneness = State(initialValue: draft.doneness)
+        _juiciness = State(initialValue: draft.juiciness)
         _notes = State(initialValue: draft.notes)
     }
 
@@ -186,14 +188,9 @@ struct EndCookView: View {
             Form {
                 TextField("Name", text: $name)
                 Section {
-                    Picker("Result", selection: $doneness) {
-                        Text("Not rated").tag(Doneness?.none)
-                        Text("Tough").tag(Doneness?.some(.tough))
-                        Text("Perfect").tag(Doneness?.some(.perfect))
-                        Text("Overdone").tag(Doneness?.some(.overdone))
-                    }
+                    RatingPickers(doneness: $doneness, juiciness: $juiciness)
                 } footer: {
-                    Text("The app uses rated cooks to suggest a target for \(session.cut.name). You can also rate this cook later in Cooks.")
+                    Text("The app uses only the tenderness to suggest a target for \(session.cut.name). You can also rate this cook later in Cooks.")
                 }
                 Section("Notes") {
                     TextField("Weight, grade, wrap, pit temp…", text: $notes, axis: .vertical)
@@ -205,7 +202,7 @@ struct EndCookView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        if session.end(name: name, doneness: doneness, notes: notes) {
+                        if session.end(name: name, doneness: doneness, juiciness: juiciness, notes: notes) {
                             dismiss()
                         } else {
                             saveFailed = true

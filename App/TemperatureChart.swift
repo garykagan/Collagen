@@ -131,7 +131,7 @@ struct TemperatureChart: View, Equatable {
         switch mode {
         case .overview:
             var out: [(String, Double)] = []
-            if let core = core(s) { out.append(("Core", core)) }
+            if let core = s.coreTemperature { out.append(("Core", core)) }
             let inMeat = s.inMeatSensors.filter { $0 < t.count && t[$0].isFinite }
             if let outer = inMeat.max() { out.append(("Surface", t[outer])) }
             if t.count == 8, t[7].isFinite { out.append(("Ambient", t[7])) }
@@ -139,11 +139,6 @@ struct TemperatureChart: View, Equatable {
         case .all:
             return t.indices.filter { t[$0].isFinite }.map { ("T\($0 + 1)", t[$0]) }
         }
-    }
-
-    private static func core(_ s: ProbeSample) -> Double? {
-        s.inMeatSensors.filter { $0 < s.temperatures.count && s.temperatures[$0].isFinite }
-            .map { s.temperatures[$0] }.min()
     }
 
     private func lines(for p: GraphPoint) -> [Point] {
@@ -169,7 +164,7 @@ struct TemperatureChart: View, Equatable {
     private func shades() -> [Shade] {
         var out: [Shade] = []
         for p in points {
-            guard let core = Self.core(p.sample) else { continue }
+            guard let core = p.sample.coreTemperature else { continue }
             let point = (hours: p.hours, value: display(core))
             let level = Int((min(p.conversion / max(target, 0.0001), 1) * Double(Self.shadeLevels)).rounded())
             if let last = out.last, last.level == level {

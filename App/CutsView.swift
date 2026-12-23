@@ -46,8 +46,8 @@ private struct CutView: View {
     /// The live copy: `cut` is the one this screen was opened with.
     private var current: CutProfile { model.cuts.first { $0.id == cut.id } ?? cut }
 
-    private var suggestedTarget: Double? {
-        Calibration.suggestedTarget(for: cut.id, records: store.records, parameters: model.parameters)
+    private var suggestion: TargetSuggestion? {
+        Calibration.suggestion(for: current, records: store.records, parameters: model.parameters)
     }
 
     var body: some View {
@@ -72,18 +72,20 @@ private struct CutView: View {
             }
 
             Section {
-                if let t = suggestedTarget {
-                    LabeledContent("Suggested target", value: Units.percent(t))
-                    Button("Use suggested target") { model.setTarget(t, for: cut.id) }
-                        .disabled(abs(t - current.target) < 0.005)
+                if let suggestion {
+                    LabeledContent("Suggested target", value: Units.percent(suggestion.target))
+                    Button("Use suggested target") { model.setTarget(suggestion.target, for: cut.id) }
+                        .disabled(suggestion.matches(current.target))
                 } else {
-                    Text("Rate cooks of this cut as tough, perfect or overdone. The app then suggests a target.")
+                    Text("Rate the tenderness of cooks of this cut as tough, perfect or overdone. The app then suggests a target.")
                         .foregroundStyle(.secondary)
                 }
             } header: {
                 Text("From your ratings")
             } footer: {
-                Text("The app uses only the cooks of this cut.")
+                Text(suggestion?.isFirstGuess == true
+                    ? "The app uses only the cooks of this cut. This target is a first guess, until you rate a cook as perfect."
+                    : "The app uses only the cooks of this cut.")
             }
 
             Section {

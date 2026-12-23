@@ -93,7 +93,13 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
   - `SimulatedCook`: a made-up cook from a heat conduction model. The simulated
     probe plays one, and `ForecastTests` uses it for the backtests.
   - `Calibration`: suggests a cut's target from its rated cooks (tough / perfect /
-    overdone). `CookRecord`s without a `cutID` predate cuts and count as brisket.
+    overdone). `Juiciness` (dry / juicy) is a separate rating that it ignores on
+    purpose: water loss follows temperature more than conversion.
+    `CookRecord`s without a `cutID` predate cuts and count as brisket.
+  - `NextCook`: the "Next time" advice on a rated cook: `Calibration.suggestion`
+    (the target, or a first guess from one-sided ratings) and what to try for dry
+    meat. It suggests only targets, not kinetics, and never applies anything
+    itself.
 - `App/`
   - `CookSession`: connects a probe's `temperatureLogs.last` to the package's
     `CookTracker`, and sends the alerts, Live Activity updates and saves. Keep

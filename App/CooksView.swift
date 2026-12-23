@@ -12,7 +12,7 @@ struct CooksView: View {
                 Section {
                     NavigationLink("Cuts and targets") { CutsView(store: store) }
                 } footer: {
-                    Text("Rate each cook as tough, perfect or overdone. The app then suggests a target for each cut.")
+                    Text("Rate the tenderness of each cook as tough, perfect or overdone. The app then suggests a target for each cut.")
                 }
 
                 Section("Cooks") {
@@ -52,6 +52,11 @@ private struct CookRecordRow: View {
     let isRunning: Bool
     let parameters: KineticParameters
 
+    private var rating: String {
+        let ratings = [record.doneness?.rawValue, record.juiciness?.rawValue].compactMap { $0?.capitalized }
+        return ratings.isEmpty ? "Not rated" : ratings.joined(separator: " · ")
+    }
+
     var body: some View {
         HStack {
             VStack(alignment: .leading) {
@@ -62,7 +67,7 @@ private struct CookRecordRow: View {
             Spacer()
             VStack(alignment: .trailing) {
                 Text(record.conversion(parameters: parameters).map(Units.percent) ?? "—").monospacedDigit()
-                Text(isRunning ? "In progress" : record.doneness?.rawValue.capitalized ?? "Not rated")
+                Text(isRunning ? "In progress" : rating)
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -97,15 +102,19 @@ private struct CookRecordView: View {
                     }
                     ForEach(model.cuts) { Text($0.name).tag($0.id) }
                 }
-                Picker("Result", selection: $record.doneness) {
-                    Text("Not rated").tag(Doneness?.none)
-                    Text("Tough").tag(Doneness?.some(.tough))
-                    Text("Perfect").tag(Doneness?.some(.perfect))
-                    Text("Overdone").tag(Doneness?.some(.overdone))
-                }
+                RatingPickers(doneness: $record.doneness, juiciness: $record.juiciness)
+            }
+            if let highest = record.highestCoreTemperature {
+                LabeledContent("Highest core temperature", value: Units.temperature(highest, fahrenheit: useFahrenheit))
             }
             if let h = record.equivalentHours(parameters: model.parameters) {
                 EquivalentTimeRow(hours: h, parameters: model.parameters, fahrenheit: useFahrenheit)
+            }
+            if !model.isRunning(record) {
+                NextCookSection(record: record, cut: model.cuts.first { $0.id == record.cutID }, records: store.records,
+                                parameters: model.parameters, fahrenheit: useFahrenheit) {
+                    model.setTarget($0, for: record.cutID)
+                }
             }
             Section("Notes") {
                 TextField("Notes", text: $record.notes, axis: .vertical)
@@ -120,6 +129,7 @@ private struct CookRecordView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: record.cutID) { saveEdits() }
         .onChange(of: record.doneness) { saveEdits() }
+        .onChange(of: record.juiciness) { saveEdits() }
         .onChange(of: scenePhase) { _, phase in if phase == .background { saveEdits() } }
         .onDisappear { saveEdits() }
     }
@@ -131,6 +141,7 @@ private struct CookRecordView: View {
         if !model.isRunning(record) {
             saved.cutID = record.cutID
             saved.doneness = record.doneness
+            saved.juiciness = record.juiciness
         }
         saved.notes = record.notes
         if saved != before { store.save(saved) }
