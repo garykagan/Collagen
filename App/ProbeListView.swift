@@ -23,7 +23,7 @@ struct ProbeListView: View {
                     ContentUnavailableView {
                         Label("Looking for your thermometer", systemImage: "thermometer.medium")
                     } description: {
-                        Text("Remove it from the charger. Keep your phone near it.")
+                        Text("Remove it from the charger. Keep your phone near the thermometer, a Booster or a Display.")
                     } actions: {
                         ProgressView()
                     }
@@ -73,24 +73,13 @@ private struct ProbeRow: View {
             VStack(alignment: .leading) {
                 Text(model.name(for: probe)).font(.headline)
                 Text(model.customName(for: probe) == nil
-                     ? probe.connectionState.label
-                     : "Probe \(probe.name) · \(probe.connectionState.label)")
+                     ? probe.connectionLabel
+                     : "Probe \(probe.name) · \(probe.connectionLabel)")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             Text(Units.temperature(probe.coreTemperature, fahrenheit: useFahrenheit))
                 .font(.title3.monospacedDigit())
-        }
-    }
-}
-
-extension Device.ConnectionState {
-    var label: String {
-        switch self {
-        case .disconnected: return "Disconnected"
-        case .connecting: return "Connecting…"
-        case .connected: return "Connected"
-        case .failed: return "Connection failed"
         }
     }
 }

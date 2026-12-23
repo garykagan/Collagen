@@ -110,7 +110,9 @@ struct CookView: View {
                     .submitLabel(.done)
             }
             LabeledContent("Serial number", value: probe.name)
-            LabeledContent("Connection", value: probe.connectionState.label)
+            // The full label doesn't fit next to the info button.
+            ConnectionRow(label: probe.isRelayed ? "Through MeatNet" : probe.connectionLabel, route: probe.route)
+                .equatable()
             if let deepest = session.inMeatSensors.max() {
                 // The tip is T1 and the sensors are in a row, so the ones in the
                 // meat are always T1 up to a point. Shows if the probe is deep enough.
@@ -122,9 +124,6 @@ struct CookView: View {
             }
             if let synced = probe.percentOfLogsSynced {
                 LabeledContent("Log downloaded", value: "\(synced) %")
-            }
-            Button(probe.maintainingConnection ? "Disconnect" : "Connect") {
-                probe.maintainingConnection ? probe.disconnect() : probe.connect()
             }
             if !session.hasEnded {
                 Toggle("Live Activity", isOn: Binding(

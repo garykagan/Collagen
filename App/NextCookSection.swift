@@ -35,7 +35,7 @@ struct NextCookSection: View, Equatable {
                 Text("Next time")
             } footer: {
                 if cut != nil, next.target?.isFirstGuess == true {
-                    Text("This target is a first guess. When you rate a cook as perfect, the app uses that cook to suggest a target.")
+                    Text("This target is a first estimate. When you rate a cook as perfect, the app uses that cook to suggest a target.")
                 }
             }
         }
@@ -73,11 +73,11 @@ struct NextCookSection: View, Equatable {
             let more = Units.percent(((timeFactor - 1) * 10).rounded() / 10)
             // A rule of thumb, so no decimals in Celsius either.
             let limit = fahrenheit ? Units.temperature(core, fahrenheit: true) : String(format: "%.0f °C", core)
-            return Units.keepTogether("To keep the meat juicy, try a cooler cook. Keep the core at or below \(limit). The hot part of the cook then takes approximately \(more) more time.")
+            return Units.keepTogether("For juicier meat, decrease the temperature of the cooker. Keep the core at or below \(limit). The hot part of the cook then takes approximately \(more) more time.")
         case .changeTargetFirst:
-            return "Overdone meat is frequently dry. Change only the target first."
+            return "Overdone meat is frequently dry. First, change only the target."
         case .notFromHeat:
-            return "The core did not get very hot. Possible causes of dry meat are a lean cut, the reheat, or slicing too early."
+            return "The core did not get very hot. Meat can also become dry if it is lean, if you heat it again, or if you cut it too soon."
         }
     }
 }

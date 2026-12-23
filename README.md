@@ -76,6 +76,12 @@ thermometer to see anything past the first screen.
   shows the download instead of a percentage, and there are no alerts, because
   the hours in between are missing. If some readings never arrive, the
   temperature is taken to change in a straight line across the gap.
+- **Boosters and Displays:** the app also gets readings, and the stored log,
+  through a Combustion Booster or Display over Bluetooth (MeatNet), so the phone
+  only has to be near one of those. The cook screen then says "Through MeatNet",
+  and the info button there says through which device. It switches between that
+  and a direct connection by itself. It doesn't use their WiFi: that goes through
+  Combustion's cloud, which has no documented access for other apps.
 - **Starting and ending a cook:** a cook starts with the first reading after the
   probe leaves its charger. **End cook and rate it** stops the counting, the
   alerts and the Live Activity. After that, **Start a new cook** starts from zero
@@ -147,7 +153,7 @@ thermometer to see anything past the first screen.
   hours and minutes since the probe left its charger instead.
 - **Alerts:** a local notification at 30 minutes or less to go, and another at
   the target, each once per cook. Background Bluetooth is on, so these work with the phone locked
-  while it's in range of the probe.
+  while it's in range of the probe, a Booster or a Display.
 - **Live Activity:** the `CollagenWidgets` extension shows a small copy of the cook
   card on the Lock Screen and in the expanded Dynamic Island: the percent
   converted and the target, when it's done, a small graph of the core with its

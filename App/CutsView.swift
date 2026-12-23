@@ -84,7 +84,7 @@ private struct CutView: View {
                 Text("From your ratings")
             } footer: {
                 Text(suggestion?.isFirstGuess == true
-                    ? "The app uses only the cooks of this cut. This target is a first guess, until you rate a cook as perfect."
+                    ? "The app uses only the cooks of this cut. This target is a first estimate, until you rate a cook as perfect."
                     : "The app uses only the cooks of this cut.")
             }
 

@@ -38,7 +38,9 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
 
 - **Thermometer only.** The app doesn't use other Combustion devices, such as
   the Giant Grill Gauge or the Engine. The conversion integral only needs meat
-  temperatures, and the probe's handle sensor covers ambient.
+  temperatures, and the probe's handle sensor covers ambient. Boosters and
+  Displays only pass on the thermometer's readings, over Bluetooth. No WiFi:
+  Combustion's cloud has no documented API, and there is no local-network mode.
 - **Cooking method it's built around:** Chris Young's brisket. Steam it for a few
   hours, then smoke it until the collagen is converted. Total cook is under 8 hours, so the
   Live Activity's 8-hour iOS limit shouldn't trigger. The restart-notification
@@ -151,6 +153,15 @@ The library code is the same as 4.17.0. Remove the pin once a newer release is o
 - The README is out of date. Use `DeviceManager.shared.devices` (published)
   and `getProbes()`, not `probes`.
 - `probe.connect()` keeps reconnecting and downloads the stored log.
+- With `enableMeatNet()` (which can't be undone), the SDK connects by itself to
+  every probe and repeater it finds. Once a repeater passes on a probe's status, it
+  drops the direct connection, so `connectionState` says disconnected while
+  readings arrive: use `probe.connectionLabel` (`App/ProbeConnection.swift`) or
+  `probe.route` (`App/ProbeRoute.swift`), which also says through which device. A
+  "Disconnect" button wouldn't last. Its way back to a direct connection needs
+  advertisements, which iOS holds back in the background, so `connectIfSilent()`
+  and `CookSession.repeaterLost()` ask for one too. Checked only with made-up
+  repeater messages, not with a real Booster or Display.
 - `LoggedProbeDataPoint`: `sequenceNum`, `temperatures.values` (8 values in °C,
   T1 is the tip, T8 is the handle), `virtualSurface` (rawValue 0…3 → T4…T7).
   In-meat sensors are taken as T1 through the virtual surface sensor.

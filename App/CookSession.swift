@@ -78,7 +78,8 @@ final class CookSession: ObservableObject {
             self?.cook?.hidesLiveActivity = !enabled
         }
 
-        // connect() keeps reconnecting and downloads the probe's stored log.
+        // connect() keeps reconnecting and downloads the probe's stored log. If a
+        // Booster or Display passes on the readings, the SDK disconnects again.
         probe.connect()
 
         // Status notifications arrive with each sample, also in the background.
@@ -181,7 +182,14 @@ final class CookSession: ObservableObject {
 
     // MARK: - Ingest
 
+    /// A Booster or Display went away. If it was the one passing on the readings,
+    /// there's little time to act in the background, so don't wait for them to stop.
+    func repeaterLost() {
+        if probe.connectionState != .connected { probe.connect() }
+    }
+
     func refresh() {
+        probe.connectIfSilent()
         guard let log = probe.temperatureLogs.last else { return }
 
         if log.id != cook?.sessionID {

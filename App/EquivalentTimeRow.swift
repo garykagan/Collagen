@@ -11,8 +11,6 @@ struct EquivalentTimeRow: View, Equatable {
     let parameters: KineticParameters
     let fahrenheit: Bool
 
-    @State private var showInfo = false
-
     nonisolated static func == (a: EquivalentTimeRow, b: EquivalentTimeRow) -> Bool {
         a.value == b.value && a.parameters == b.parameters && a.fahrenheit == b.fahrenheit
     }
@@ -27,37 +25,21 @@ struct EquivalentTimeRow: View, Equatable {
         } label: {
             HStack(spacing: 6) {
                 Text("Equal to")
-                Button {
-                    showInfo = true
-                } label: {
-                    Image(systemName: "info.circle")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("About this value")
-                .popover(isPresented: $showInfo) {
-                    info
-                        .padding()
-                        .frame(idealWidth: 320)
-                        .presentationCompactAdaptation(.popover)
-                }
+                InfoButton(accessibilityLabel: "About this value") { info }
             }
         }
     }
 
-    private var info: some View {
+    @ViewBuilder private var info: some View {
         let ref = parameters.referenceTemperature
         let cooler = ref - 10
         let minutes = parameters.relativeRate(atCelsius: cooler) * 60
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("Time at \(temperature(ref)) that gives the same collagen breakdown")
-                .font(.headline)
-            Text("Collagen breaks down faster when the meat is hotter. The app measures your cook at the coldest point in the meat. Then it changes the cook to the time at \(temperature(ref)) that gives the same breakdown.")
-            Text("For example, 1 hour at \(temperature(cooler)) is equal to approximately \(Int(minutes.rounded())) minutes at \(temperature(ref)).")
-            Text("Use this value to compare cooks. Cooks with the same value have the same collagen breakdown, but not always the same moisture or bark.")
-                .foregroundStyle(.secondary)
-        }
-        .font(.subheadline)
-        .fixedSize(horizontal: false, vertical: true)
+        Text("Time at \(temperature(ref)) that gives the same collagen breakdown")
+            .font(.headline)
+        Text("Collagen breaks down faster when the meat is hotter. The app measures your cook at the coldest point in the meat. Then it changes the cook to the time at \(temperature(ref)) that gives the same breakdown.")
+        Text("For example, 1 hour at \(temperature(cooler)) is equal to approximately \(Int(minutes.rounded())) minutes at \(temperature(ref)).")
+        Text("Use this value to compare cooks. Cooks with the same value have the same collagen breakdown, but not always the same moisture or bark.")
+            .foregroundStyle(.secondary)
     }
 
     nonisolated private func temperature(_ celsius: Double) -> String {

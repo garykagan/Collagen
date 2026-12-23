@@ -44,6 +44,8 @@ final class AppModel: ObservableObject {
     // Not @Published: sessions are created lazily while views are being built.
     private var sessions: [String: CookSession] = [:]
     private var deviceSubscription: AnyCancellable?
+    /// By Booster or Display.
+    private var repeaterSubscriptions: [String: AnyCancellable] = [:]
 
     init() {
         parameters = Self.load(KineticParameters.self, key: "parameters") ?? .default
@@ -56,12 +58,29 @@ final class AppModel: ObservableObject {
         cutIDs = UserDefaults.standard.dictionary(forKey: "cutByProbe") as? [String: String] ?? [:]
         probeNames = UserDefaults.standard.dictionary(forKey: "nameByProbe") as? [String: String] ?? [:]
         activeCooks = Self.load([String: ActiveCook].self, key: "cookByProbe") ?? [:]
+        // Also get readings through a Booster or Display. There is no way to turn
+        // this off again, and the SDK then connects to every probe it finds.
+        DeviceManager.shared.enableMeatNet()
         DeviceManager.shared.initBluetooth()
         // A cook that was running when the app closed carries on as soon as its
         // probe turns up, without the person opening its screen.
         deviceSubscription = DeviceManager.shared.$devices
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.resumeCooks() }
+            .sink { [weak self] _ in
+                self?.resumeCooks()
+                self?.watchRepeaters()
+            }
+    }
+
+    private func watchRepeaters() {
+        for node in DeviceManager.shared.getMeatnetNodes() where repeaterSubscriptions[node.uniqueIdentifier] == nil {
+            repeaterSubscriptions[node.uniqueIdentifier] = node.$connectionState
+                .removeDuplicates()
+                .dropFirst()
+                .filter { $0 == .disconnected }
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.sessions.values.forEach { $0.repeaterLost() } }
+        }
     }
 
     private func resumeCooks() {
