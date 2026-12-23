@@ -124,6 +124,8 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     permission state, which the SDK doesn't expose. The Simulator always reports
     "unsupported".
   - Views: `ProbeListView`, `CookView`, `SettingsView`, `CooksView`, `CutsView`.
+    `CookRecordView` shows a saved cook: from Cooks, and as the summary in
+    `EndCookView` after saving.
     `CookView` redraws every couple of seconds, and a redrawn open menu drops
     taps, so menus there go in an `Equatable` view like `CutMenu`.
   - `CookGraphCard`: the headline and graph in

@@ -219,6 +219,18 @@ final class CookArchiveTests: XCTestCase {
         XCTAssertNil(cook.highestCoreTemperature)
     }
 
+    func testRecordedTime() {
+        func sample(_ time: TimeInterval) -> ProbeSample {
+            ProbeSample(time: time, temperatures: [60], inMeatSensors: [0])
+        }
+        var cook = record("A")
+        // The second cook on a probe that wasn't docked doesn't start at 0.
+        cook.samples = [sample(600), sample(660), sample(4200)]
+        XCTAssertEqual(cook.recordedTime, 3600)
+        cook.samples = []
+        XCTAssertNil(cook.recordedTime)
+    }
+
     func testAFailedSaveThrows() throws {
         try Data().write(to: folder) // A file where the folder should be.
         XCTAssertThrowsError(try CookArchive(directory: folder).save(record("A")))

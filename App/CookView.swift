@@ -38,7 +38,7 @@ struct CookView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { session.resumeLiveActivity() }
         .sheet(isPresented: $showEndCook) {
-            EndCookView(session: session)
+            EndCookView(session: session, store: store)
         }
         .sheet(isPresented: $showNewCut) {
             NewCutView(base: session.cut) { model.choose($0.id, for: session) }
@@ -164,17 +164,23 @@ private struct CutMenu: View, Equatable {
     }
 }
 
+/// Name and rate the cook, then see its summary.
 struct EndCookView: View {
     let session: CookSession
+    let store: CookStore
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var doneness: Doneness?
     @State private var juiciness: Juiciness?
     @State private var notes: String
     @State private var saveFailed = false
+    /// Once it's saved, the summary replaces the form: there's no way back to
+    /// save it again.
+    @State private var saved: CookRecord?
 
-    init(session: CookSession) {
+    init(session: CookSession, store: CookStore) {
         self.session = session
+        self.store = store
         let draft = session.draft
         _name = State(initialValue: draft.name)
         _doneness = State(initialValue: draft.doneness)
@@ -184,35 +190,47 @@ struct EndCookView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                Section {
-                    RatingPickers(doneness: $doneness, juiciness: $juiciness)
-                } footer: {
-                    Text("The app uses only the tenderness to suggest a target for \(session.cut.name). You can also rate this cook later in Cooks.")
-                }
-                Section("Notes") {
-                    TextField("Weight, grade, wrap, pit temp…", text: $notes, axis: .vertical)
-                }
-            }
-            .navigationTitle("Save cook")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        if session.end(name: name, doneness: doneness, juiciness: juiciness, notes: notes) {
-                            dismiss()
-                        } else {
-                            saveFailed = true
-                        }
+            if let saved {
+                CookRecordView(record: saved, store: store)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                     }
-                }
-            }
-            .alert("The cook is not saved", isPresented: $saveFailed) {
-            } message: {
-                Text("Make sure that your iPhone has free storage. Then try again. The cook continues until you save it.")
+                    .transition(.push(from: .trailing))
+            } else {
+                form.transition(.push(from: .trailing))
             }
         }
+    }
+
+    private var form: some View {
+        Form {
+            TextField("Name", text: $name)
+            Section {
+                RatingPickers(doneness: $doneness, juiciness: $juiciness)
+            } footer: {
+                Text("The app uses only the tenderness to suggest a target for \(session.cut.name). You can also rate this cook later in Cooks.")
+            }
+            Section("Notes") {
+                TextField("Weight, grade, wrap, pit temp…", text: $notes, axis: .vertical)
+            }
+        }
+        .navigationTitle("Save cook")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+        }
+        .alert("The cook is not saved", isPresented: $saveFailed) {
+        } message: {
+            Text("Make sure that your iPhone has free storage. Then try again. The cook continues until you save it.")
+        }
+    }
+
+    private func save() {
+        guard let record = session.end(name: name, doneness: doneness, juiciness: juiciness, notes: notes) else {
+            saveFailed = true
+            return
+        }
+        withAnimation { saved = record }
     }
 }

@@ -61,6 +61,12 @@ public struct CookRecord: Codable, Identifiable, Equatable, Sendable {
         return integrator.summary(target: 1)?.equivalentHoursAtReference
     }
 
+    /// From the first reading to the last, in seconds. nil without readings.
+    public var recordedTime: TimeInterval? {
+        guard let first = samples.first, let last = samples.last else { return nil }
+        return last.time - first.time
+    }
+
     /// The hottest that the coldest sensor in the meat got, °C.
     public var highestCoreTemperature: Double? {
         samples.compactMap(\.coreTemperature).max()

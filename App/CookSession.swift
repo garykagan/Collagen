@@ -134,16 +134,16 @@ final class CookSession: ObservableObject {
     /// The saved cook this one is kept in.
     var recordID: UUID? { cook?.recordID }
 
-    /// Stops counting and saves the cook with its rating. Returns false, and
-    /// carries on, if it can't be saved.
-    func end(name: String, doneness: Doneness?, juiciness: Juiciness?, notes: String) -> Bool {
-        guard var ended = cook, let newest = tracker.newestTime else { return false }
+    /// Stops counting and saves the cook with its rating. Returns the saved cook,
+    /// or nil, and carries on, if it can't be saved.
+    func end(name: String, doneness: Doneness?, juiciness: Juiciness?, notes: String) -> CookRecord? {
+        guard var ended = cook, let newest = tracker.newestTime else { return nil }
         var record = currentRecord(for: ended)
         record.name = name
         record.doneness = doneness
         record.juiciness = juiciness
         record.notes = notes
-        guard store.save(record) else { return false }
+        guard store.save(record) else { return nil }
 
         ended.end = newest
         ended.wasSaved = true
@@ -152,7 +152,7 @@ final class CookSession: ObservableObject {
         graphPointsChanged = true
         publish()
         liveActivity.end()
-        return true
+        return record
     }
 
     /// Undoes `end`. What came in since then counts too.

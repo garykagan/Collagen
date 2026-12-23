@@ -84,7 +84,9 @@ thermometer to see anything past the first screen.
   Combustion's cloud, which has no documented access for other apps.
 - **Starting and ending a cook:** a cook starts with the first reading after the
   probe leaves its charger. **End cook and rate it** stops the counting, the
-  alerts and the Live Activity. After that, **Start a new cook** starts from zero
+  alerts and the Live Activity. After you save the rating, a summary shows the graph,
+  the results and what to change next time; the same screen opens later from Cooks.
+  After that, **Start a new cook** starts from zero
   without docking the probe, and **Continue this cook** undoes the end.
 - **Saving:** once the coldest sensor in the meat has reached 40 °C, the app
   saves the running cook every 5 minutes and when it goes to the background, so
@@ -124,8 +126,8 @@ thermometer to see anything past the first screen.
   remembered per probe.
 - **Ratings:** rate the tenderness and juiciness of a cook when you end it, or
   any time later in Cooks. Only the tenderness calibrates the target, because
-  meat can be tender and still dry. A saved cook also shows its highest core
-  temperature, to see if the hotter cooks were the drier ones.
+  meat can be tender and still dry. A saved cook also shows how long it was
+  recorded, and its highest core temperature, to see if the hotter cooks were the drier ones.
 - **Next time:** a rated cook suggests what to change. For the tenderness, that's
   the cut's target. For dry meat, it's a core 5 °C cooler, with how much longer
   that takes, unless the meat was overdone (change the target first) or never got
