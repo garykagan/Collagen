@@ -35,6 +35,7 @@ final class LiveActivityController {
         }) {
             activity = existing
             observe(existing)
+            removeAll(except: existing.id)
         }
     }
 
@@ -47,7 +48,7 @@ final class LiveActivityController {
             TemperatureChart.values(for: $0, mode: .overview)
         } ?? [])
         // The same points as the card's graph, so the times match.
-        let reachedAt = GraphPoint.thinned(points).first { $0.conversion >= s.target }
+        let reachedAt = GraphPoint.thinned(points).first { TargetRule.isReached($0.conversion, target: s.target) }
         let state = State(conversion: s.conversion,
                           target: s.target,
                           doneBy: s.secondsToTarget.map { Date().addingTimeInterval($0) },
@@ -80,7 +81,13 @@ final class LiveActivityController {
     func setEnabled(_ enabled: Bool) {
         isEnabled = enabled
         onEnabledChange(enabled)
-        enabled ? start() : end()
+        if enabled {
+            start()
+        } else {
+            activity = nil
+            updates = LiveActivityUpdates()
+            removeAll()
+        }
     }
 
     /// A new cook: turning the last one's activity off doesn't count for it. One
@@ -91,7 +98,7 @@ final class LiveActivityController {
         latest = nil
     }
 
-    /// Ends the activity, leaving the final numbers on the Lock Screen for a while.
+    /// The cook ended: leaves the final numbers on the Lock Screen for a while.
     func end() {
         guard let activity else { return }
         endingOnPurpose = true
@@ -132,8 +139,18 @@ final class LiveActivityController {
             endingOnPurpose = false
             updates.sent(state.updateContent)
             observe(new)
+            removeAll(except: new.id)
         } catch {
             // Disabled in Settings, or too many activities. Try again next time.
+        }
+    }
+
+    /// Takes this probe's activities off the Lock Screen. iOS keeps an ended one
+    /// there for up to 4 hours, where it would look like a duplicate of a new one.
+    private func removeAll(except keptID: String? = nil) {
+        for old in Activity<CookActivityAttributes>.activities
+        where old.attributes.probeID == probeID && old.id != keptID {
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
         }
     }
 

@@ -146,6 +146,13 @@ final class ActiveCookTests: XCTestCase {
         XCTAssertNil(a.check(summary(0.49, eta: 60)))
     }
 
+    func testDoneAlertGoesOutWhenThePercentShownIsTheTarget() {
+        var a = CookAlerts()
+        a.settle(summary(0.3, eta: 600))
+        XCTAssertNil(a.check(summary(0.4949, eta: 30)))
+        XCTAssertEqual(a.check(summary(0.4951, eta: 0)), .done(conversion: 0.4951))
+    }
+
     func testAChangedTargetDoesNotAlertButCanLater() {
         var a = CookAlerts()
         a.settle(summary(0.6, eta: 0))

@@ -61,7 +61,7 @@ final class CookTimingTests: XCTestCase {
         let gaps = zip(sent.dropFirst(), sent).map { $0.at.timeIntervalSince($1.at) }
         XCTAssertLessThan(try XCTUnwrap(gaps.max()), LiveActivityUpdates.staleAfter)
         // Reaching the target shows right away.
-        XCTAssertEqual(sent.first { $0.content.conversion >= target }?.at, try XCTUnwrap(reachedAt))
+        XCTAssertEqual(sent.first { $0.content.reached }?.at, try XCTUnwrap(reachedAt))
         // But most refreshes don't need an update.
         XCTAssertLessThan(sent.count, refreshes / 10)
     }

@@ -28,7 +28,9 @@ struct CookActivityAttributes: ActivityAttributes {
         /// A small copy of the cook screen's graph. Optional, as `cutName`.
         var graph: Sparkline?
 
-        var reached: Bool { conversion >= target }
+        /// The same as the package's `TargetRule`, which the widget doesn't link:
+        /// done as soon as the percent shown is the target.
+        var reached: Bool { conversion >= ((target * 100).rounded() - 0.5) / 100 }
         var progress: Double { min(conversion / max(target, 0.0001), 1) }
     }
 

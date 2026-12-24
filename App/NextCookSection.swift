@@ -57,7 +57,7 @@ struct NextCookSection: View, Equatable {
         let target = Units.percent(cut.target)
         let reached = record.conversion(parameters: parameters) ?? 0
         let text: String
-        if record.doneness == .tough, reached < cut.target - 0.005 {
+        if record.doneness == .tough, !TargetRule.isReached(reached, target: cut.target) {
             text = "This cook stopped before the target of \(target). Next time, continue to the target."
         } else if record.doneness == .overdone, reached > cut.target + 0.005 {
             text = "This cook continued after the target of \(target). Next time, stop at the target."

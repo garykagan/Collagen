@@ -32,7 +32,7 @@ public struct CollagenSummary: Equatable, Sendable {
     public var equivalentHoursAtReference: Double
     public var limitingTemperature: Double
     public var target: Double
-    public var reachedTarget: Bool { conversion >= target }
+    public var reachedTarget: Bool { TargetRule.isReached(conversion, target: target) }
     /// Forecast time until every in-meat sensor reaches the target, with each one
     /// following its recent trend (see `TemperatureTrend`). It can't foresee a
     /// change of cooker, wrapping, or the end of a stall. nil during the first
@@ -262,7 +262,7 @@ public struct CollagenIntegrator: Sendable {
     public static let forecastWarmUp: TimeInterval = TemperatureTrend.minimumSpan
 
     private func forecast(sensors: [Int], last: ProbeSample, target: Double) -> TimeInterval? {
-        let neededEquivalent = parameters.equivalentSeconds(forConversion: target)
+        let neededEquivalent = parameters.equivalentSeconds(forConversion: TargetRule.doneConversion(for: target))
         let (window, ceiling) = trendWindow(last: last)
         guard let first = window.first, last.time - first.time >= Self.forecastWarmUp,
               window.count >= TemperatureTrend.minimumSamples else { return nil }

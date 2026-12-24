@@ -39,7 +39,11 @@ final class ProbeRemovalTests: XCTestCase {
             }
             let expected = plain.filter { $0.alert != nil }, alerted = steps.filter { $0.alert != nil }
             XCTAssertEqual(alerted.count, 2)
-            for (a, b) in zip(expected, alerted) { XCTAssertEqual(a.sample.time, b.sample.time, accuracy: 5 * 60) }
+            for (a, b) in zip(expected, alerted) {
+                // One that is due while the probe is out goes out once it's back.
+                let isOut = (first.sample.time...last.sample.time).contains(a.sample.time)
+                XCTAssertEqual(isOut ? last.sample.time : a.sample.time, b.sample.time, accuracy: 5 * 60)
+            }
         }
     }
 

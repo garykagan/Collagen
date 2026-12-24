@@ -50,7 +50,7 @@ struct CookGraphCard: View {
         let axis = axis(for: shown)
         let reading = downloadPercent == nil ? reading(at: selectedHours, in: shown) : nil
         // The same points as the graph, so the times match its markers.
-        let reachedAt = shown.first { $0.conversion >= target }
+        let reachedAt = shown.first { TargetRule.isReached($0.conversion, target: target) }
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 12) {
@@ -156,7 +156,9 @@ struct CookGraphCard: View {
         }
     }
 
-    private var reachedTarget: Bool { downloadPercent == nil && (now?.conversion ?? points.last?.conversion ?? 0) >= target }
+    private var reachedTarget: Bool {
+        downloadPercent == nil && TargetRule.isReached(now?.conversion ?? points.last?.conversion ?? 0, target: target)
+    }
 
     private func statusLine(for reading: Reading?, reachedAt: GraphPoint?, axis: TimeAxis) -> String {
         if let downloadPercent { return "Downloading earlier readings (\(downloadPercent) %)" }

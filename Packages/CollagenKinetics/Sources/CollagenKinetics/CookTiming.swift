@@ -66,7 +66,7 @@ public struct LiveActivityUpdates: Equatable, Sendable {
         /// about half a degree in °C, where it shows tenths.
         var wholeDegrees: [Double?] { temperatures.map { $0.map { ($0 * 9 / 5 + 32).rounded() } } }
 
-        var reached: Bool { conversion >= target }
+        var reached: Bool { TargetRule.isReached(conversion, target: target) }
     }
 
     /// Without an update for this long, the activity shows "Out of range".

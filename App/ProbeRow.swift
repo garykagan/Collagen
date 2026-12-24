@@ -25,10 +25,10 @@ private struct CookSummaryRow: View {
     @AppStorage(Units.fahrenheitKey) private var useFahrenheit = Units.regionUsesFahrenheit
 
     private var conversion: Double? { session.summary?.conversion }
-    private var reachedTarget: Bool { conversion.map { $0 >= session.target } ?? false }
+    private var reachedTarget: Bool { conversion.map { TargetRule.isReached($0, target: session.target) } ?? false }
 
     var body: some View {
-        let reachedAt = reachedTarget ? session.graphPoints.first { $0.conversion >= session.target } : nil
+        let reachedAt = reachedTarget ? session.graphPoints.first { TargetRule.isReached($0.conversion, target: session.target) } : nil
 
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {

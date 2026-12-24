@@ -200,7 +200,7 @@ struct TemperatureChart: View, Equatable {
         if let half = points.first(where: { $0.conversion >= target / 2 }) {
             out.append(Marker(hours: half.hours, label: Units.percent(target / 2), estimated: false))
         }
-        if let done = points.first(where: { $0.conversion >= target }) {
+        if let done = points.first(where: { TargetRule.isReached($0.conversion, target: target) }) {
             out.append(Marker(hours: done.hours, label: "Done " + axis.label(done.hours), estimated: false))
         } else if let end = forecast.last {
             let hours = end.time / 3600

@@ -55,13 +55,14 @@ final class CollagenKineticsTests: XCTestCase {
     }
 
     func testForecastAtConstantTemperature() {
-        // From zero at 90 °C, reaching 80 % takes 9.5 h. Ten minutes are done.
+        // From zero at 90 °C, reaching 79.5 %, which shows as 80 %, takes 9.354 h.
+        // Ten minutes are done.
         var integ = CollagenIntegrator(parameters: p)
         for t in stride(from: 0.0, through: 600, by: 60) {
             integ.add(ProbeSample(time: t, temperatures: Array(repeating: 90, count: 8), inMeatSensors: [0]))
         }
         let s = integ.summary(target: 0.8)!
-        XCTAssertEqual(s.secondsToTarget!, 9.5 * 3600 - 600, accuracy: 1)
+        XCTAssertEqual(s.secondsToTarget!, -log(1 - 0.795) / log(5) * 9.5 * 3600 - 600, accuracy: 1)
     }
 
     func testNoForecastDuringWarmUp() {

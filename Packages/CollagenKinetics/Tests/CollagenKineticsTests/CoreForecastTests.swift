@@ -38,7 +38,7 @@ final class CoreForecastTests: XCTestCase {
         for (a, b) in zip(forecast, forecast.dropFirst()) {
             XCTAssertGreaterThanOrEqual(b.conversion, a.conversion)
         }
-        XCTAssertEqual(forecast.last!.conversion, target, accuracy: 0.005)
+        XCTAssertEqual(forecast.last!.conversion, TargetRule.doneConversion(for: target), accuracy: 0.0001)
     }
 
     func testLimitingConversionMatchesTheSummary() {

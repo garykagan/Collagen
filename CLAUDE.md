@@ -75,6 +75,9 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     slope is fitted, because fitting the ceiling too is unstable. No ETA until
     `CollagenIntegrator.forecastWarmUp` (5 min) of readings. `ForecastTests`
     backtests it against simulated cooks; it hasn't been checked on a real one.
+  - `TargetRule`: a cook is done as soon as the percent shown (rounded) is the
+    target, so 49.5 % counts as 50 %. Use it instead of `conversion >= target`.
+    `CookActivityAttributes` has its own copy, because the widget doesn't link the package.
   - `ProbeRemoval`: notices when the probe is taken out (to wrap the meat) and when
     it's back, from how fast T1–T4 change. `CollagenIntegrator` pauses until then
     and bridges the time. Its thresholds come from simulated cooks with a guessed
