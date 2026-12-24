@@ -42,17 +42,17 @@ struct TemperatureChart: View, Equatable {
         let yDomain = Self.domain(lines.map(\.value) + forecastShown.map { display($0.celsius) })
         let startHours = axis.range.lowerBound
         let endHours = axis.range.upperBound
+        let core = mode == .overview ? corePoints() : []
+        let shading = ProgressGradient.make(core.map { ($0.hours, $0.progress) }, color: Self.shadeColor)
 
         Chart {
             if mode == .overview {
-                ForEach(shades()) { shade in
-                    ForEach(shade.points.indices, id: \.self) { i in
-                        AreaMark(x: .value("Hours", shade.points[i].hours),
-                                 yStart: .value("Temperature", yDomain.lowerBound),
-                                 yEnd: .value("Temperature", shade.points[i].value),
-                                 series: .value("Shade", shade.id))
-                            .foregroundStyle(Self.shadeColor(shade.level))
-                    }
+                ForEach(core.indices, id: \.self) { i in
+                    AreaMark(x: .value("Hours", core[i].hours),
+                             yStart: .value("Temperature", yDomain.lowerBound),
+                             yEnd: .value("Temperature", core[i].value),
+                             series: .value("Sensor", "Progress"))
+                        .foregroundStyle(shading)
                 }
             }
             ForEach(lines) { p in
@@ -151,38 +151,20 @@ struct TemperatureChart: View, Equatable {
 
     // MARK: - Progress
 
-    /// A run of the area under the core line that has one shade. Each run starts
-    /// at the last point of the run before it, so the area has no gaps.
-    private struct Shade: Identifiable {
-        let id: Int
-        let level: Int
-        var points: [(hours: Double, value: Double)]
-    }
-
-    private static let shadeLevels = 20
-
-    private func shades() -> [Shade] {
-        var out: [Shade] = []
-        for p in points {
-            guard let core = p.sample.coreTemperature else { continue }
-            let point = (hours: p.hours, value: display(core))
-            let level = Int((min(p.conversion / max(target, 0.0001), 1) * Double(Self.shadeLevels)).rounded())
-            if let last = out.last, last.level == level {
-                out[out.count - 1].points.append(point)
-            } else {
-                let start = out.last?.points.last.map { [$0] } ?? []
-                out.append(Shade(id: out.count, level: level, points: start + [point]))
+    /// The core line, with how far each point is to the target (0 to 1).
+    private func corePoints() -> [(hours: Double, value: Double, progress: Double)] {
+        points.compactMap { p in
+            p.sample.coreTemperature.map {
+                (hours: p.hours, value: display($0), progress: min(p.conversion / max(target, 0.0001), 1))
             }
         }
-        return out
     }
 
     /// Grey before any conversion, a darker green as it nears the target.
-    private static func shadeColor(_ level: Int) -> Color {
-        let f = Double(level) / Double(shadeLevels)
-        return Color(red: 0.62 + (0.39 - 0.62) * f,
-                     green: 0.62 + (0.60 - 0.62) * f,
-                     blue: 0.62 + (0.13 - 0.62) * f)
+    private static func shadeColor(_ f: Double) -> Color {
+        Color(red: 0.62 + (0.39 - 0.62) * f,
+              green: 0.62 + (0.60 - 0.62) * f,
+              blue: 0.62 + (0.13 - 0.62) * f)
             .opacity(0.10 + 0.35 * f)
     }
 

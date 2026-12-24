@@ -148,7 +148,8 @@ collagen conversion in brisket and other tough cuts. The coldest in-meat sensor 
     passed in as a value, so it only redraws when a point is added or the
     finger moves.
 - `Shared/`: `CookActivityAttributes`, `SparklineView` (the small graph, for the
-  Live Activity and the first screen) and `Units`, compiled into both targets.
+  Live Activity and the first screen), `ProgressGradient` (the smooth shading in
+  both graphs) and `Units`, compiled into both targets.
   The activity state carries a `Sparkline` (at most 40 graph points and 12
   forecast points, as integers) so the Live Activity can draw the card's graph
   and stay well under ActivityKit's 4 KB limit. A tap on the activity opens its
